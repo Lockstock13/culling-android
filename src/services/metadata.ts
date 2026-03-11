@@ -1,53 +1,37 @@
 import exifr from 'exifr';
 
 /**
- * Extracts partial metadata from an image file using exifr.
- * We only parse the IFD0/Exif tags to get Date, Rating, Camera Model.
+ * Extracts metadata from an image file using exifr.
+ * Picks only the tags we need for fast parsing.
  */
 export const extractMetadata = async (file: File) => {
   try {
-    // Slice only the first 64KB for faster reading 
-    // Usually EXIF header is at the very beginning of standard JPEG
-    const slice = file.slice(0, 65536);
-    
-    // exifr can parse Blobs directly
-    const options = {
-      tiff: true,
-      ifd0: true,   // Camera model, Date
-      ifd1: false,  // Thumbnail
-      exif: true,   // Date Original
-      gps: false,
-      interop: false,
-      makerNote: false,
-      userComment: false,
-      xmp: true,    // Some cameras write rating to XMP
-      icc: false,
-      iptc: false,
-      jfif: false,
-      ihdr: false,
-      
-      // We only pick specific tags to make parsing extremely fast
-      pick: ['DateTimeOriginal', 'CreateDate', 'Model', 'Rating']
-    };
+    // Slice only first 256KB — EXIF/XMP headers are almost always at the start
+    const slice = file.slice(0, 262144);
 
-    const parsed = await exifr.parse(slice, options);
+    // Use the simple pick API (accepted as string[] by all exifr versions)
+    const parsed = await exifr.parse(slice, {
+      pick: ['DateTimeOriginal', 'CreateDate', 'Model', 'Rating'],
+      xmp: true,
+    });
 
-    if (!parsed) {
-      return { rating: 0 };
-    }
+    if (!parsed) return { rating: 0 };
 
     let dateTaken: number | undefined;
-    if (parsed.DateTimeOriginal || parsed.CreateDate) {
-      const d = parsed.DateTimeOriginal || parsed.CreateDate;
-      if (d instanceof Date) {
-        dateTaken = d.getTime();
-      } else if (typeof d === 'string') {
-        dateTaken = new Date(d).getTime();
-      }
+    const d = parsed.DateTimeOriginal || parsed.CreateDate;
+    if (d instanceof Date) {
+      dateTaken = d.getTime();
+    } else if (typeof d === 'string') {
+      dateTaken = new Date(d).getTime();
     }
 
+    const rawRating = parsed.Rating;
+    const rating = rawRating !== undefined && rawRating !== null
+      ? Math.min(5, Math.max(0, parseInt(String(rawRating), 10)))
+      : 0;
+
     return {
-      rating: parsed.Rating ? parseInt(parsed.Rating, 10) : 0,
+      rating,
       dateTaken,
       cameraModel: parsed.Model as string | undefined,
     };
