@@ -9,20 +9,30 @@ export interface Photo {
   
   // Metadata
   rating: number; // 0-5
+  colorLabel?: 'red' | 'yellow' | 'green' | 'blue' | 'purple' | null;
   dateTaken?: number;
   cameraModel?: string;
+  lensModel?: string;
+  focalLength?: number;
+  width?: number;
+  height?: number;
+  iso?: number;
+  shutterSpeed?: number; // seconds
+  aperture?: number; // f-number
   
   // Status
   selected: boolean;
   rejected: boolean;
   thumbnailUrl?: string; // Blob URL
+  nativeUri?: string; // Android SAF content://
+  nativeMime?: string;
 }
 
 export interface ExportSettings {
   folderName: string;
   renameMode: 'original' | 'filenumber' | 'sequence' | 'custom' | 'date' | 'camera';
   renamePrefix: string;
-  qualityLevel: 100 | 90 | 85 | 80 | 70;
+  qualityLevel: number;
   resolution: 'original' | 4000 | 3000 | 2000 | 1600;
   includeCaption: boolean;
   captionText: string;

@@ -13,6 +13,7 @@ const MAX_ENTRIES = 20_000; // guard against unbounded growth
 export interface RatingEntry {
   rating: number;
   rejected: boolean;
+  colorLabel?: 'red' | 'yellow' | 'green' | 'blue' | 'purple' | null;
   updatedAt: number; // epoch ms — used for LRU trimming
 }
 
@@ -57,9 +58,14 @@ const trimOldest = (map: RatingMap) => {
   }
 };
 
-export const saveRatingEntry = (id: string, rating: number, rejected: boolean) => {
+export const saveRatingEntry = (
+  id: string, 
+  rating: number, 
+  rejected: boolean, 
+  colorLabel?: 'red' | 'yellow' | 'green' | 'blue' | 'purple' | null
+) => {
   const map = { ...getCache() };
-  map[id] = { rating, rejected, updatedAt: Date.now() };
+  map[id] = { rating, rejected, colorLabel, updatedAt: Date.now() };
 
   // Keep the map bounded
   const keys = Object.keys(map);
@@ -71,13 +77,18 @@ export const saveRatingEntry = (id: string, rating: number, rejected: boolean) =
 };
 
 // ─── Batch restore (call after grouping photos) ──────────────
-export const applyRatingCache = <T extends { id: string; rating: number; rejected: boolean }>(
+export const applyRatingCache = <T extends { id: string; rating: number; rejected: boolean; colorLabel?: 'red' | 'yellow' | 'green' | 'blue' | 'purple' | null }>(
   photos: T[],
 ): T[] => {
   const cache = getCache();
   return photos.map(p => {
     const entry = cache[p.id];
     if (!entry) return p;
-    return { ...p, rating: entry.rating, rejected: entry.rejected };
+    return { 
+      ...p, 
+      rating: entry.rating, 
+      rejected: entry.rejected,
+      colorLabel: entry.colorLabel ?? p.colorLabel 
+    };
   });
 };

@@ -3,7 +3,7 @@ import { usePhotoStore } from '../store/usePhotoStore';
 import { processImportBatch } from '../services/imageService';
 import { 
   FolderUp, FileUp, ArrowDownAZ, ArrowUpZA, Star, SlidersHorizontal, 
-  Download, CheckSquare, XSquare, SlidersVertical, X, EyeOff, Eye
+  Download, CheckSquare, XSquare, EyeOff, Eye, X
 } from 'lucide-react';
 import { ExportModal } from './ExportModal';
 
@@ -12,7 +12,6 @@ export const TopBar: React.FC = () => {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showExportModal, setShowExportModal] = useState(false);
-  const [showFilterPanel, setShowFilterPanel] = useState(false);
 
   const handleImportFolder = () => folderInputRef.current?.click();
   const handleImportFile = () => fileInputRef.current?.click();
@@ -35,57 +34,72 @@ export const TopBar: React.FC = () => {
   };
 
   const hasPhotos = store.photos.length > 0;
-
-  // Label for current filter
-  const filterLabel = () => {
-    if (store.filterRating === -2) return 'Rejected';
-    if (store.filterRating === -1) return 'Unrated';
-    if (store.filterRating > 0) return `${store.filterRating}+ ★`;
-    return 'All';
-  };
+  const isSelectionMode = store.selectedPhotoIds.size > 0;
 
   return (
     <>
-      <div className="h-14 bg-surface border-b border-border flex items-center justify-between px-3 sm:px-4 text-sm text-text gap-2 relative z-10">
+      <div 
+        className="bg-surface border-b border-border flex items-center justify-between px-3 sm:px-4 text-sm text-text gap-2 relative z-10 shrink-0"
+        style={{
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 6px)',
+          paddingBottom: '8px',
+          minHeight: 'calc(3.5rem + env(safe-area-inset-top, 0px))',
+        }}
+      >
         
-        {/* Left: Import buttons */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button 
-            onClick={handleImportFolder}
-            className="flex items-center gap-1.5 bg-surface hover:bg-surface/80 border border-border px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-text-muted hover:text-text"
-            title="Import Folder"
-          >
-            <FolderUp size={15} />
-            <span className="hidden sm:inline">Folder</span>
-          </button>
-          <button 
-            onClick={handleImportFile}
-            className="flex items-center gap-1.5 bg-surface hover:bg-surface/80 border border-border px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-text-muted hover:text-text"
-            title="Import Files"
-          >
-            <FileUp size={15} />
-            <span className="hidden sm:inline">Files</span>
-          </button>
-          
-          <input type="file" ref={folderInputRef} className="hidden" multiple
-            {...{ webkitdirectory: "true", directory: "true" }}
-            onChange={handleFileChange}
-          />
-          <input type="file" ref={fileInputRef} className="hidden" multiple
-            accept="image/*,.cr2,.cr3,.nef,.arw,.dng,.raf,.orf,.rw2"
-            onChange={handleFileChange}
-          />
-          
-          {hasPhotos && (
-            <span className="text-xs text-text-muted pl-2 border-l border-border hidden sm:block">
-              {store.filteredPhotos.length}{store.filteredPhotos.length !== store.photos.length ? `/${store.photos.length}` : ''} photos
+        {/* Left: Dynamic Selection Mode OR Import buttons */}
+        {isSelectionMode ? (
+          <div className="flex items-center gap-2 shrink-0">
+            <button 
+              onClick={() => store.clearSelection()}
+              className="p-1 hover:bg-white/10 rounded-full transition-colors text-text-muted hover:text-white"
+              title="Cancel Selection"
+            >
+              <X size={18} />
+            </button>
+            <span className="font-bold text-xs sm:text-sm text-primary">
+              {store.selectedPhotoIds.size} selected
             </span>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 shrink-0">
+            <button 
+              onClick={handleImportFolder}
+              className="flex items-center gap-1.5 bg-surface hover:bg-surface/80 border border-border px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-text-muted hover:text-text"
+              title="Import Folder"
+            >
+              <FolderUp size={15} />
+              <span className="hidden sm:inline">Folder</span>
+            </button>
+            <button 
+              onClick={handleImportFile}
+              className="flex items-center gap-1.5 bg-surface hover:bg-surface/80 border border-border px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-text-muted hover:text-text"
+              title="Import Files"
+            >
+              <FileUp size={15} />
+              <span className="hidden sm:inline">Files</span>
+            </button>
+            
+            <input type="file" ref={folderInputRef} className="hidden" multiple
+              {...{ webkitdirectory: "true", directory: "true" }}
+              onChange={handleFileChange}
+            />
+            <input type="file" ref={fileInputRef} className="hidden" multiple
+              accept="image/*,.cr2,.cr3,.nef,.arw,.dng,.raf,.orf,.rw2"
+              onChange={handleFileChange}
+            />
+            
+            {hasPhotos && (
+              <span className="text-xs text-text-muted pl-2 border-l border-border hidden sm:block">
+                {store.filteredPhotos.length}{store.filteredPhotos.length !== store.photos.length ? `/${store.photos.length}` : ''} photos
+              </span>
+            )}
+          </div>
+        )}
 
-        {/* Center: Sort/Filter — desktop inline, mobile hidden */}
+        {/* Center: Sort/Filter + Bridge Color Labels — HIDDEN ON MOBILE */}
         {hasPhotos && (
-          <div className="hidden sm:flex items-center gap-3 bg-background rounded-md px-2 py-1 border border-border">
+          <div className="hidden sm:flex items-center gap-2.5 bg-background rounded-md px-2.5 py-1 border border-border">
             {/* Sort */}
             <div className="flex items-center gap-1.5">
               <SlidersHorizontal size={14} className="text-text-muted" />
@@ -105,7 +119,7 @@ export const TopBar: React.FC = () => {
 
             <div className="w-px h-4 bg-border" />
 
-            {/* Filter */}
+            {/* Star Rating Filter */}
             <div className="flex items-center gap-1.5">
               <Star size={14} className="text-text-muted" />
               <select 
@@ -113,14 +127,34 @@ export const TopBar: React.FC = () => {
                 value={store.filterRating}
                 onChange={(e) => store.setFilterRating(Number(e.target.value))}
               >
-                <option value="0">All Ratings</option>
-                <option value="1">1+ Stars</option>
-                <option value="2">2+ Stars</option>
-                <option value="3">3+ Stars</option>
-                <option value="4">4+ Stars</option>
+                <option value="0">All Stars</option>
+                <option value="1">1 Star</option>
+                <option value="2">2 Stars</option>
+                <option value="3">3 Stars</option>
+                <option value="4">4 Stars</option>
                 <option value="5">5 Stars</option>
                 <option value="-1">Unrated</option>
                 <option value="-2">Rejected Only</option>
+              </select>
+            </div>
+
+            <div className="w-px h-4 bg-border" />
+
+            {/* Adobe Bridge Color Label Filter */}
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-red-500 via-green-500 to-blue-500 shrink-0" />
+              <select
+                className="bg-transparent outline-none text-text text-xs cursor-pointer"
+                value={store.filterColorLabel}
+                onChange={(e) => store.setFilterColorLabel(e.target.value as any)}
+              >
+                <option value="all">All Labels</option>
+                <option value="red">🔴 Select (Red)</option>
+                <option value="yellow">🟡 Second (Yellow)</option>
+                <option value="green">🟢 Approved (Green)</option>
+                <option value="blue">🔵 Review (Blue)</option>
+                <option value="purple">🟣 To Do (Purple)</option>
+                <option value="none">No Label</option>
               </select>
             </div>
 
@@ -138,22 +172,9 @@ export const TopBar: React.FC = () => {
           </div>
         )}
 
-        {/* Right: Filter toggle (mobile) + Select + Export */}
+        {/* Right: Select + Export (Responsive hide mobile) */}
         <div className="flex items-center gap-2 shrink-0">
           
-          {/* Mobile filter button */}
-          {hasPhotos && (
-            <button
-              onClick={() => setShowFilterPanel(v => !v)}
-              className={`sm:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs border transition-colors ${
-                showFilterPanel ? 'bg-primary/20 border-primary text-primary' : 'border-border text-text-muted hover:text-text'
-              }`}
-            >
-              <SlidersVertical size={14} />
-              <span>{filterLabel()}</span>
-            </button>
-          )}
-
           {hasPhotos && (
             <div className="flex items-center gap-1">
               <button 
@@ -178,7 +199,7 @@ export const TopBar: React.FC = () => {
           <button 
             disabled={store.selectedPhotoIds.size === 0}
             onClick={() => setShowExportModal(true)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors ${
+            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors ${
               store.selectedPhotoIds.size > 0 
                 ? 'bg-primary text-white hover:bg-primary-hover' 
                 : 'bg-surface border border-border text-text-muted cursor-not-allowed'
@@ -192,69 +213,7 @@ export const TopBar: React.FC = () => {
         {showExportModal && <ExportModal onClose={() => setShowExportModal(false)} />}
       </div>
 
-      {/* Mobile filter panel — slides down below topbar */}
-      {showFilterPanel && hasPhotos && (
-        <div className="sm:hidden bg-surface border-b border-border px-4 py-3 flex flex-col gap-3 z-10 relative">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">Sort & Filter</span>
-            <button onClick={() => setShowFilterPanel(false)} className="text-text-muted hover:text-text">
-              <X size={16} />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            {/* Sort */}
-            <div>
-              <label className="text-[10px] text-text-muted mb-1 block">Sort By</label>
-              <div className="flex gap-1">
-                <select 
-                  className="flex-1 bg-background border border-border rounded-md px-2 py-1.5 text-xs outline-none text-text"
-                  value={store.sortBy}
-                  onChange={(e) => store.setSortBy(e.target.value as any)}
-                >
-                  <option value="name">Name</option>
-                  <option value="date">Date</option>
-                  <option value="rating">Rating</option>
-                </select>
-                <button onClick={toggleSortDirection} className="border border-border rounded-md px-2 text-text-muted hover:text-text hover:border-gray-500 transition-colors">
-                  {store.sortDirection === 'asc' ? <ArrowDownAZ size={14} /> : <ArrowUpZA size={14} />}
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Rating */}
-            <div>
-              <label className="text-[10px] text-text-muted mb-1 block">Filter</label>
-              <select 
-                className="w-full bg-background border border-border rounded-md px-2 py-1.5 text-xs outline-none text-text"
-                value={store.filterRating}
-                onChange={(e) => store.setFilterRating(Number(e.target.value))}
-              >
-                <option value="0">All Ratings</option>
-                <option value="1">1+ Stars</option>
-                <option value="2">2+ Stars</option>
-                <option value="3">3+ Stars</option>
-                <option value="4">4+ Stars</option>
-                <option value="5">5 Stars Only</option>
-                <option value="-1">Unrated</option>
-                <option value="-2">Rejected Only</option>
-              </select>
-            </div>
-          </div>
-
-          <button
-            onClick={() => { store.setShowRejected(!store.showRejected); }}
-            className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg border transition-colors ${
-              store.showRejected 
-                ? 'border-border text-text-muted' 
-                : 'border-red-500/40 bg-red-500/10 text-red-400'
-            }`}
-          >
-            {store.showRejected ? <Eye size={13} /> : <EyeOff size={13} />}
-            {store.showRejected ? 'Rejected photos visible (tap to hide)' : 'Rejected photos hidden (tap to show)'}
-          </button>
-        </div>
-      )}
+      {/* Mobile filter panel REMOVED — handled by MobileNavBar */}
     </>
   );
 };

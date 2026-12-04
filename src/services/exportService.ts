@@ -1,6 +1,8 @@
 import { ExportSettings, Photo } from '../types';
 import { WorkerPool } from './workerQueue';
 import ExportWorker from '../workers/exportWorker?worker';
+import { isNativeAndroid, pickNativeFolder, writeNativeFiles, shareNativeFiles } from './nativeFolder';
+import { Capacitor } from '@capacitor/core';
 
 const exportPool = new WorkerPool<any, any>(() => new ExportWorker(), navigator.hardwareConcurrency || 4);
 
@@ -78,6 +80,42 @@ export const supportsFileSystemAccess = () =>
 export const supportsWebShare = () =>
   typeof navigator !== 'undefined' && 'share' in navigator;
 
+const blobToBase64 = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const res = reader.result as string;
+      const base64 = res.split(',')[1] || '';
+      resolve(base64);
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+const resolveExportFile = async (photo: Photo): Promise<File> => {
+  if (!photo.nativeUri) return photo.file;
+  const src = Capacitor.convertFileSrc(photo.nativeUri);
+  const res = await fetch(src);
+  const blob = await res.blob();
+  return new File([blob], photo.name + (photo.name.includes('.') ? '' : '.jpg'), {
+    type: photo.nativeMime || blob.type || 'image/jpeg',
+    lastModified: photo.lastModified,
+  });
+};
+
+export const pickExportFolder = async () => {
+  if (isNativeAndroid()) {
+    return pickNativeFolder();
+  }
+  if (typeof window !== 'undefined' && 'showDirectoryPicker' in window) {
+    // @ts-ignore
+    const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    return { dirHandle: handle, name: (handle as any).name };
+  }
+  return null;
+};
+
+
 // ─────────────────────────────────────────────────────────────
 //  MAIN EXPORT — folder picker MUST be called first (user gesture!)
 //
@@ -89,47 +127,92 @@ export const startExport = async (
   photos: Photo[],
   settings: ExportSettings,
   onProgress: (current: number, total: number) => void,
-  mode: 'folder' | 'share',
+  mode: 'folder' | 'share' | 'native-folder',
   // Pre-obtained directory handle — must be acquired BEFORE calling this
   dirHandle?: FileSystemDirectoryHandle,
+  nativeUri?: string,
 ) => {
   if (photos.length === 0) return;
   const total = photos.length;
+  let completed = 0;
   onProgress(0, total);
 
-  // Process all photos via worker pool (parallel)
-  let completed = 0;
-  const results: Array<{ blob: Blob; name: string } | null> = new Array(photos.length).fill(null);
-
-  await Promise.all(
-    photos.map(async (photo, index) => {
-      try {
-        const newName = generateFilename(settings, index, photo.name, photo.dateTaken, photo.cameraModel);
-        const res = await exportPool.enqueue(photo.id, { file: photo.file, settings, newName });
-        if (res?.buffer) {
-          results[index] = {
-            blob: new Blob([res.buffer], { type: 'image/jpeg' }),
-            name: res.newName,
-          };
+  const batchSize = 8;
+  for (let i = 0; i < total; i += batchSize) {
+    const chunk = photos.slice(i, i + batchSize);
+    
+    // 1. Process batch in parallel (Resize & Quality)
+    const processedBatch = await Promise.all(
+      chunk.map(async (photo, index) => {
+        try {
+          const globalIndex = i + index;
+          const newName = generateFilename(settings, globalIndex, photo.name, photo.dateTaken, photo.cameraModel);
+          const srcFile = await resolveExportFile(photo);
+          
+          const res = await exportPool.enqueue(photo.id, { file: srcFile, settings, newName });
+          if (res?.buffer) {
+            return {
+              blob: new Blob([res.buffer], { type: 'image/jpeg' }),
+              name: res.newName,
+            };
+          }
+        } catch (e) {
+          console.warn(`Export processing failed for ${photo.name}:`, e);
         }
-      } catch (e) {
-        console.warn(`Export failed for ${photo.name}:`, e);
-      }
-      completed++;
+        return null;
+      })
+    );
+
+    const validBatch = processedBatch.filter(Boolean) as Array<{ blob: Blob; name: string }>;
+    if (validBatch.length === 0) {
+      completed += chunk.length;
       onProgress(completed, total);
-    })
-  );
+      continue;
+    }
 
-  const valid = results.filter(Boolean) as Array<{ blob: Blob; name: string }>;
-  if (valid.length === 0) return;
+    // 2. Write batch to destination
+    if (mode === 'native-folder' && nativeUri) {
+      const nativeFiles = await Promise.all(validBatch.map(async (v) => ({
+        name: v.name,
+        data: await blobToBase64(v.blob),
+        mime: 'image/jpeg'
+      })));
 
-  if (mode === 'share') {
-    await exportViaShare(valid);
-  } else if (dirHandle) {
-    await writeToDirectory(valid, settings, dirHandle);
-  } else {
-    // Should not reach here in normal flow
-    await exportViaShare(valid);
+      if (settings.includeCaption && settings.captionText) {
+        for (const v of validBatch) {
+          const txtName = v.name.replace(/\.[^/.]+$/, '') + '.txt';
+          const txtBlob = new Blob([settings.captionText], { type: 'text/plain' });
+          nativeFiles.push({ 
+            name: txtName, 
+            data: await blobToBase64(txtBlob), 
+            mime: 'text/plain' 
+          });
+        }
+      }
+      await writeNativeFiles(nativeUri, nativeFiles, settings.folderName);
+    } 
+    else if (mode === 'share') {
+      if (isNativeAndroid()) {
+        const nativeFiles = await Promise.all(validBatch.map(async (v) => ({
+          name: v.name,
+          data: await blobToBase64(v.blob),
+          mime: 'image/jpeg'
+        })));
+        await shareNativeFiles(nativeFiles);
+      } else {
+        await exportViaShare(validBatch);
+      }
+    } 
+    else if (dirHandle) {
+      await writeToDirectory(validBatch, settings, dirHandle);
+    } 
+    else {
+      await exportViaShare(validBatch);
+    }
+
+    // 3. Update progress
+    completed += chunk.length;
+    onProgress(completed, total);
   }
 };
 

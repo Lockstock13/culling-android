@@ -79,10 +79,12 @@ export const ExplorerGrid: React.FC = () => {
   return (
     <div 
       ref={parentRef} 
-      className="flex-1 overflow-auto bg-background scrollbar-hide"
+      className="flex-1 overflow-auto bg-background scrollbar-hide pb-20 sm:pb-4"
       style={{ 
-        padding: `${padding / 2}px`,
-        height: 'calc(100vh - 56px - 24px)',
+        paddingLeft: `${padding / 2}px`,
+        paddingRight: `${padding / 2}px`,
+        paddingTop: `${padding / 2}px`,
+        height: '100%',
       }}
     >
       {itemsCount === 0 ? (

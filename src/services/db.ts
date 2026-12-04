@@ -11,6 +11,9 @@ interface PhotoDB extends DBSchema {
       rating: number;
       dateTaken?: number;
       cameraModel?: string;
+      iso?: number;
+      shutterSpeed?: number;
+      aperture?: number;
     }
   }
 }
@@ -45,7 +48,10 @@ export const getThumbnail = async (id: string): Promise<Blob | undefined> => {
 };
 
 // Metadata Caching (optional optimization for faster subsequent opens)
-export const saveMetadata = async (id: string, metadata: { rating: number, dateTaken?: number, cameraModel?: string }) => {
+export const saveMetadata = async (
+  id: string,
+  metadata: { rating: number; dateTaken?: number; cameraModel?: string; iso?: number; shutterSpeed?: number; aperture?: number },
+) => {
   const db = await getDB();
   await db.put('metadata', metadata, id);
 };

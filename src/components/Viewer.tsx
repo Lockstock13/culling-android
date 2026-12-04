@@ -1,10 +1,22 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { usePhotoStore } from '../store/usePhotoStore';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { X, Star, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, XSquare, HelpCircle } from 'lucide-react';
+import { 
+  X, Star, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, XSquare, 
+  HelpCircle, Sliders 
+} from 'lucide-react';
 import { loadThumbnail, evictLargePreviewsExcept } from '../services/imageService';
 import { Thumbnail } from './Thumbnail';
 import { KeyboardHelp } from './KeyboardHelp';
+import { MetadataInspector } from './MetadataInspector';
+
+const BRIDGE_LABELS = [
+  { key: 'red', name: 'Select', color: 'bg-red-500', text: 'text-red-400' },
+  { key: 'yellow', name: 'Second', color: 'bg-yellow-500', text: 'text-yellow-400' },
+  { key: 'green', name: 'Approved', color: 'bg-green-500', text: 'text-green-400' },
+  { key: 'blue', name: 'Review', color: 'bg-blue-500', text: 'text-blue-400' },
+  { key: 'purple', name: 'To Do', color: 'bg-purple-500', text: 'text-purple-400' },
+] as const;
 
 export const Viewer: React.FC = () => {
   const store = usePhotoStore();
@@ -13,19 +25,46 @@ export const Viewer: React.FC = () => {
   const [isPanning, setIsPanning] = useState(false);
   const [panPos, setPanPos] = useState({ x: 0, y: 0 });
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
-  const [touchStart, setTouchStart] = useState<{ x: number, y: number } | null>(null);
-  const [lastTap, setLastTap] = useState<number>(0);
-  const [initialPinchDist, setInitialPinchDist] = useState<number | null>(null);
+  
+  // Fluid gesture states
+  const [dragX, setDragX] = useState(0);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [showChrome, setShowChrome] = useState(true);
+  const showInspector = store.isInspectorOpen;
+  const setShowInspector = store.setIsInspectorOpen;
   const [showHelp, setShowHelp] = useState(false);
+  const [showMeta, setShowMeta] = useState(true);
+  const [gestureFeedback, setGestureFeedback] = useState<string | null>(null);
+
+  // Gesture tracking refs
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
+  const touchStartTime = useRef(0);
+  const lastTapTime = useRef(0);
+  const initialPinchDist = useRef<number | null>(null);
+  const initialPinchZoom = useRef<number>(1);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const currentIndex = store.currentPhotoIndex;
   const photo = store.filteredPhotos[currentIndex];
 
+  const formatShutter = (seconds?: number) => {
+    if (!seconds || !Number.isFinite(seconds)) return null;
+    if (seconds >= 1) return `${seconds.toFixed(1)}s`;
+    const denom = Math.round(1 / seconds);
+    return denom > 0 ? `1/${denom}` : null;
+  };
+
+  const formatAperture = (value?: number) => {
+    if (!value || !Number.isFinite(value)) return null;
+    return `f/${value.toFixed(1)}`;
+  };
+
   const parentRef = useRef<HTMLDivElement>(null);
 
-  // Filmstrip height: smaller on mobile
-  const FILMSTRIP_H = 'h-20 sm:h-28';
-  const FILMSTRIP_PX = 80; // in px for paddingBottom calc (mobile h-20 = 80px)
+  // Filmstrip height
+  const FILMSTRIP_PX = 80;
 
   const rowVirtualizer = useVirtualizer({
     horizontal: true,
@@ -42,18 +81,25 @@ export const Viewer: React.FC = () => {
     }
   }, [currentIndex, rowVirtualizer]);
 
+  // Load preview & preload adjacent
   useEffect(() => {
     if (!photo) return;
     
     setZoom(1);
     setPanPos({ x: 0, y: 0 });
+    setDragX(0);
+    setDragY(0);
     setImageUrl(null);
     
     let active = true;
     
-    loadThumbnail(photo.id + '-large', photo.file)
+    loadThumbnail(photo.id + '-preview', photo)
       .then(url => { if (active) setImageUrl(url); })
-      .catch(console.error);
+      .catch(() => {});
+
+    loadThumbnail(photo.id + '-large', photo)
+      .then(url => { if (active) setImageUrl(url); })
+      .catch(() => {});
       
     const keepIds = [photo.id + '-large'];
 
@@ -61,7 +107,7 @@ export const Viewer: React.FC = () => {
     [-2, -1, 1, 2].forEach(offset => {
       const p = store.filteredPhotos[currentIndex + offset];
       if (p) {
-        loadThumbnail(p.id + '-large', p.file);
+        loadThumbnail(p.id + '-large', p);
         keepIds.push(p.id + '-large');
       }
     });
@@ -71,13 +117,17 @@ export const Viewer: React.FC = () => {
     return () => { active = false; };
   }, [currentIndex, photo, store.filteredPhotos]);
 
+  // Keyboard Shortcuts (Standard Adobe Bridge)
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
     if (e.key === '?') {
       setShowHelp(v => !v);
+    } else if (e.key.toLowerCase() === 'i') {
+      setShowInspector(!showInspector);
     } else if (e.key === 'Escape') {
-      if (showHelp) setShowHelp(false);
+      if (showInspector) setShowInspector(false);
+      else if (showHelp) setShowHelp(false);
       else store.closeViewer();
     } else if (e.key.toLowerCase() === 'g') {
       store.closeViewer();
@@ -88,23 +138,29 @@ export const Viewer: React.FC = () => {
     } else if (['1', '2', '3', '4', '5'].includes(e.key) && photo) {
       store.updatePhoto(photo.id, { rating: parseInt(e.key, 10), rejected: false });
     } else if (e.key === '0' && photo) {
-      store.updatePhoto(photo.id, { rating: 0, rejected: false });
+      store.updatePhoto(photo.id, { rating: 0, colorLabel: null, rejected: false });
     } else if (e.key.toLowerCase() === 'x' && photo) {
-      store.updatePhoto(photo.id, { rating: 0, rejected: true });
+      store.updatePhoto(photo.id, { rating: 0, rejected: !photo.rejected });
+    } else if (e.key === '6' && photo) {
+      store.updatePhoto(photo.id, { colorLabel: photo.colorLabel === 'red' ? null : 'red' });
+    } else if (e.key === '7' && photo) {
+      store.updatePhoto(photo.id, { colorLabel: photo.colorLabel === 'yellow' ? null : 'yellow' });
+    } else if (e.key === '8' && photo) {
+      store.updatePhoto(photo.id, { colorLabel: photo.colorLabel === 'green' ? null : 'green' });
+    } else if (e.key === '9' && photo) {
+      store.updatePhoto(photo.id, { colorLabel: photo.colorLabel === 'blue' ? null : 'blue' });
     } else if (e.key === ' ') {
       e.preventDefault();
-      setZoom(z => z === 1 ? 2 : 1);
+      setZoom(z => z === 1 ? 2.5 : 1);
       setPanPos({ x: 0, y: 0 });
     } else if (e.key.toLowerCase() === 'f') {
       if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(err => {
-          console.warn(`Fullscreen error: ${err.message}`);
-        });
+        document.documentElement.requestFullscreen().catch(() => {});
       } else {
-        document.exitFullscreen();
+        document.exitFullscreen().catch(() => {});
       }
     }
-  }, [store, photo, showHelp]);
+  }, [store, photo, showHelp, showInspector]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -133,138 +189,295 @@ export const Viewer: React.FC = () => {
 
   const handleMouseUp = () => setIsPanning(false);
 
+  // ─────────────────────────────────────────────────────────────
+  //  FLUID TOUCH GESTURE ENGINE (Lightroom / Photos Standard)
+  // ─────────────────────────────────────────────────────────────
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 2) {
+      // Pinch to Zoom
       const t1 = e.touches[0];
       const t2 = e.touches[1];
       const dist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-      setInitialPinchDist(dist);
-      setTouchStart(null);
-    } else if (e.touches.length === 1) {
-      const now = Date.now();
-      if (now - lastTap < 300) {
-        setZoom(z => z > 1 ? 1 : 2);
-        setPanPos({ x: 0, y: 0 });
+      initialPinchDist.current = dist;
+      initialPinchZoom.current = zoom;
+      setIsDragging(false);
+      return;
+    }
+
+    if (e.touches.length === 1) {
+      const now = performance.now();
+      const clientX = e.touches[0].clientX;
+      const clientY = e.touches[0].clientY;
+
+      // Focal Double Tap
+      if (now - lastTapTime.current < 280) {
+        if (zoom > 1) {
+          setZoom(1);
+          setPanPos({ x: 0, y: 0 });
+        } else {
+          // Calculate focal offset relative to center of screen
+          const centerX = window.innerWidth / 2;
+          const centerY = window.innerHeight / 2;
+          const targetZoom = 2.5;
+          setZoom(targetZoom);
+          setPanPos({
+            x: (centerX - clientX) * 1.5,
+            y: (centerY - clientY) * 1.5,
+          });
+        }
+        lastTapTime.current = 0;
+        return;
       }
-      setLastTap(now);
-      setTouchStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
-      
+      lastTapTime.current = now;
+
+      touchStartX.current = clientX;
+      touchStartY.current = clientY;
+      touchStartTime.current = now;
+
       if (zoom > 1) {
         setIsPanning(true);
-        setStartPos({ x: e.touches[0].clientX - panPos.x, y: e.touches[0].clientY - panPos.y });
+        setStartPos({ x: clientX - panPos.x, y: clientY - panPos.y });
+      } else {
+        setIsDragging(true);
       }
     }
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && initialPinchDist) {
+    // 1. Continuous Pinch Zoom
+    if (e.touches.length === 2 && initialPinchDist.current) {
       const t1 = e.touches[0];
       const t2 = e.touches[1];
       const dist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-      const scale = dist / initialPinchDist;
-      setZoom(prev => Math.min(5, Math.max(1, prev * (scale > 1 ? 1.05 : 0.95))));
-      setInitialPinchDist(dist);
-    } else if (e.touches.length === 1 && isPanning && zoom > 1) {
+      const ratio = dist / initialPinchDist.current;
+      const nextZoom = Math.min(5, Math.max(1, initialPinchZoom.current * ratio));
+      setZoom(nextZoom);
+      return;
+    }
+
+    // 2. Pan when zoomed
+    if (e.touches.length === 1 && isPanning && zoom > 1) {
       setPanPos({
         x: e.touches[0].clientX - startPos.x,
         y: e.touches[0].clientY - startPos.y,
       });
+      return;
+    }
+
+    // 3. Fluid 1:1 Direct Manipulation Swipe (When zoom === 1)
+    if (e.touches.length === 1 && isDragging && zoom === 1) {
+      const deltaX = e.touches[0].clientX - touchStartX.current;
+      const deltaY = e.touches[0].clientY - touchStartY.current;
+
+      // Dominant horizontal
+      if (Math.abs(deltaX) > Math.abs(deltaY) * 0.7) {
+        // Rubber-band resistance at list boundaries
+        const isBoundary = (currentIndex === 0 && deltaX > 0) || 
+                           (currentIndex === store.filteredPhotos.length - 1 && deltaX < 0);
+        setDragX(isBoundary ? deltaX * 0.32 : deltaX);
+        setDragY(0);
+      } else if (Math.abs(deltaY) > 20) {
+        // Vertical dragging for flick-cull gesture
+        setDragY(deltaY * 0.5);
+        setDragX(0);
+      }
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (e.touches.length < 2) setInitialPinchDist(null);
+    if (e.touches.length < 2) {
+      initialPinchDist.current = null;
+    }
     setIsPanning(false);
 
-    if (!touchStart || e.changedTouches.length === 0) return;
-    
-    if (zoom === 1) {
-      const xDiff = touchStart.x - e.changedTouches[0].clientX;
-      const yDiff = touchStart.y - e.changedTouches[0].clientY;
-      
-      if (Math.abs(xDiff) > 50 && Math.abs(xDiff) > Math.abs(yDiff)) {
-        if (xDiff > 0 && currentIndex < store.filteredPhotos.length - 1) {
-          store.nextPhoto();
-        } else if (xDiff < 0 && currentIndex > 0) {
-          store.prevPhoto();
+    if (isDragging && zoom === 1) {
+      const elapsed = Math.max(1, performance.now() - touchStartTime.current);
+      const velocityX = Math.abs(dragX) / elapsed; // px/ms
+      const velocityY = Math.abs(dragY) / elapsed;
+      const thresholdX = window.innerWidth * 0.22;
+
+      // Horizontal swipe navigation
+      if (Math.abs(dragX) > 10) {
+        if (dragX < -thresholdX || (dragX < -25 && velocityX > 0.42)) {
+          if (currentIndex < store.filteredPhotos.length - 1) {
+            store.nextPhoto();
+          }
+        } else if (dragX > thresholdX || (dragX > 25 && velocityX > 0.42)) {
+          if (currentIndex > 0) {
+            store.prevPhoto();
+          }
+        }
+      } else if (Math.abs(dragY) > 40) {
+        // Vertical Flick Culling Gestures
+        if (dragY < -60 || (dragY < -20 && velocityY > 0.45)) {
+          // Flick Up: Flag with 5 Stars!
+          store.updatePhoto(photo.id, { rating: 5, rejected: false });
+          triggerFeedback('★ 5 Stars Assigned');
+        } else if (dragY > 60 || (dragY > 20 && velocityY > 0.45)) {
+          // Flick Down: Dismiss Viewer and return to grid!
+          store.closeViewer();
+        }
+      } else {
+        // Single Tap without drag -> Toggle Chrome / UI visibility
+        if (Math.abs(dragX) < 6 && Math.abs(dragY) < 6 && elapsed < 250) {
+          setShowChrome(prev => !prev);
         }
       }
+
+      setDragX(0);
+      setDragY(0);
+      setIsDragging(false);
     }
-    setTouchStart(null);
+  };
+
+  const triggerFeedback = (msg: string) => {
+    setGestureFeedback(msg);
+    setTimeout(() => setGestureFeedback(null), 1200);
   };
 
   if (!photo) return null;
 
   return (
-    <div className={`fixed inset-0 z-50 bg-black flex flex-col items-center justify-center select-none overflow-hidden`}
-      style={{ paddingBottom: `${FILMSTRIP_PX}px` }}
+    <div 
+      ref={containerRef}
+      className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center select-none overflow-hidden"
+      style={{ paddingBottom: showChrome ? `${FILMSTRIP_PX}px` : '0px' }}
     >
       {/* Keyboard help overlay */}
       {showHelp && <KeyboardHelp onClose={() => setShowHelp(false)} />}
 
-      {/* Top Bar Overlay */}
-      <div className="absolute top-0 w-full min-h-14 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex flex-wrap items-center justify-between p-3 sm:p-4 z-20 text-white gap-y-3">
+      {/* Adobe Bridge Metadata Inspector Slide-Over */}
+      {showInspector && <MetadataInspector photo={photo} onClose={() => setShowInspector(false)} />}
+
+      {/* Gesture Micro-Feedback Pill */}
+      {gestureFeedback && (
+        <div className="absolute top-24 z-40 bg-black/80 backdrop-blur-md border border-white/20 text-white px-4 py-2 rounded-full font-bold text-xs tracking-wider animate-in fade-in zoom-in-90 duration-150 shadow-2xl">
+          {gestureFeedback}
+        </div>
+      )}
+
+      {/* Top Bar Overlay — Safe Area Protected */}
+      <div 
+        className={`absolute top-0 w-full bg-gradient-to-b from-black/85 via-black/45 to-transparent flex flex-wrap items-center justify-between p-3 sm:p-4 z-20 text-white gap-y-2 transition-all duration-200 ${
+          showChrome ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'
+        }`}
+        style={{
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 8px)',
+          paddingLeft: 'max(env(safe-area-inset-left, 0px), 12px)',
+          paddingRight: 'max(env(safe-area-inset-right, 0px), 12px)',
+        }}
+      >
         {/* Info */}
-        <div className="flex items-center gap-2 flex-1 min-w-0 pr-2">
-          <span className="text-sm font-medium truncate max-w-[140px] sm:max-w-xs text-white/90" title={photo.name}>{photo.name}</span>
-          <span className="text-xs font-mono text-white/50 bg-black/40 px-2 py-0.5 rounded-full border border-white/5 whitespace-nowrap shrink-0">
+        <div className="flex items-center gap-2 flex-1 min-w-0 pr-2 flex-wrap">
+          <span className="text-sm font-semibold truncate max-w-[140px] sm:max-w-xs text-white/95" title={photo.name}>
+            {photo.name}
+          </span>
+          <span className="text-xs font-mono text-white/60 bg-black/40 px-2 py-0.5 rounded-full border border-white/10 whitespace-nowrap shrink-0">
             {currentIndex + 1} / {store.filteredPhotos.length}
           </span>
+          {showMeta && (photo.iso || photo.shutterSpeed || photo.aperture) && (
+            <span className="text-[10px] font-mono text-white/70 bg-black/35 px-2 py-0.5 rounded-full border border-white/10 whitespace-nowrap shrink-0">
+              {photo.iso ? `ISO${photo.iso}` : ''}
+              {photo.iso && (photo.shutterSpeed || photo.aperture) ? ' | ' : ''}
+              {formatShutter(photo.shutterSpeed) || ''}
+              {photo.shutterSpeed && photo.aperture ? ' | ' : ''}
+              {formatAperture(photo.aperture) || ''}
+            </span>
+          )}
         </div>
         
-        {/* Controls */}
-        <div className="flex items-center gap-2 sm:gap-3 order-3 sm:order-2 w-full sm:w-auto justify-center">
-          {/* Rating Stars */}
-          <div className="flex items-center gap-1 bg-black/50 px-2.5 py-1.5 rounded-full border border-white/10 shadow-lg backdrop-blur-md">
+        {/* Center: Rating Stars & Bridge Color Labels */}
+        <div className="flex items-center gap-2 order-3 sm:order-2 w-full sm:w-auto justify-center">
+          {/* Rating Stars & Reject */}
+          <div className="flex items-center gap-1 bg-black/60 px-2.5 py-1.5 rounded-full border border-white/15 shadow-xl backdrop-blur-md">
             {[1, 2, 3, 4, 5].map(star => (
               <button 
                 key={star} 
                 onClick={() => store.updatePhoto(photo.id, { rating: star === photo.rating ? 0 : star, rejected: false })}
                 className={`p-1 transition-all outline-none hover:scale-125 ${photo.rating >= star ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]' : 'text-white/30 hover:text-white/80'}`}
               >
-                <Star className="w-5 h-5 sm:w-[17px] sm:h-[17px]" fill={photo.rating >= star ? "currentColor" : "none"} />
+                <Star className="w-5 h-5 sm:w-4 sm:h-4" fill={photo.rating >= star ? "currentColor" : "none"} />
               </button>
             ))}
-            <div className="w-px h-5 bg-white/20 mx-1" />
+            <div className="w-px h-4 bg-white/20 mx-1" />
             <button 
               onClick={() => store.updatePhoto(photo.id, { rating: 0, rejected: !photo.rejected })}
               className={`p-1 transition-all outline-none hover:scale-125 ${photo.rejected ? 'text-red-500 drop-shadow-[0_0_8px_rgba(239,68,68,0.5)]' : 'text-white/30 hover:text-red-400'}`}
               title="Reject (X)"
             >
-              <XSquare className="w-5 h-5 sm:w-[17px] sm:h-[17px]" />
+              <XSquare className="w-5 h-5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
-          {/* Zoom controls — desktop only (mobile uses pinch) */}
-          <div className="hidden sm:flex items-center bg-black/40 rounded-full border border-white/10 px-2 h-[38px] backdrop-blur-md shadow-lg">
+          {/* Bridge Color Labels (Desktop & Mobile) */}
+          <div className="flex items-center gap-1 bg-black/60 px-2 py-1.5 rounded-full border border-white/15 shadow-xl backdrop-blur-md">
+            {BRIDGE_LABELS.map(lbl => {
+              const active = photo.colorLabel === lbl.key;
+              return (
+                <button
+                  key={lbl.key}
+                  onClick={() => store.updatePhoto(photo.id, { colorLabel: active ? null : lbl.key })}
+                  className={`w-4 h-4 rounded-full ${lbl.color} transition-transform hover:scale-125 ${
+                    active ? 'ring-2 ring-white scale-110 shadow-md' : 'opacity-40 hover:opacity-100'
+                  }`}
+                  title={`${lbl.name} (Key: ${lbl.key === 'red' ? 6 : lbl.key === 'yellow' ? 7 : lbl.key === 'green' ? 8 : 9})`}
+                />
+              );
+            })}
+          </div>
+
+          {/* Zoom controls (desktop only) */}
+          <div className="hidden sm:flex items-center bg-black/40 rounded-full border border-white/10 px-2 h-[34px] backdrop-blur-md shadow-lg">
             <button onClick={() => setZoom(z => Math.max(1, z - 0.5))} className="p-1 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-colors">
-              <ZoomOut size={15} />
+              <ZoomOut size={14} />
             </button>
-            <span className="text-xs font-mono text-white/70 w-10 text-center">{Math.round(zoom * 100)}%</span>
+            <span className="text-[11px] font-mono text-white/70 w-9 text-center">{Math.round(zoom * 100)}%</span>
             <button onClick={() => setZoom(z => Math.min(5, z + 0.5))} className="p-1 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-colors">
-              <ZoomIn size={15} />
+              <ZoomIn size={14} />
             </button>
           </div>
         </div>
 
-        {/* Right: Help + Close */}
-        <div className="flex items-center gap-2 order-2 sm:order-3">
+        {/* Right: Bridge Inspector + Meta toggle + Help + Close */}
+        <div className="flex items-center gap-1.5 order-2 sm:order-3">
+          <button
+            onClick={() => setShowMeta(v => !v)}
+            className={`p-2 bg-black/50 hover:bg-white/15 text-white/70 hover:text-white rounded-full transition-all border border-white/15 backdrop-blur-md ${
+              showMeta ? 'ring-1 ring-primary/60 text-primary' : 'opacity-60'
+            }`}
+            title="Toggle EXIF Bar"
+          >
+            <span className="text-[10px] font-mono font-bold leading-none">EXIF</span>
+          </button>
+          <button
+            onClick={() => setShowInspector(!showInspector)}
+            className={`p-2 bg-black/50 hover:bg-white/15 text-white/70 hover:text-white rounded-full transition-all border border-white/15 backdrop-blur-md ${
+              showInspector ? 'ring-2 ring-primary text-primary' : ''
+            }`}
+            title="Adobe Bridge Metadata Inspector (I)"
+          >
+            <Sliders className="w-4 h-4" />
+          </button>
           <button
             onClick={() => setShowHelp(v => !v)}
-            className="p-2 bg-black/40 hover:bg-white/10 text-white/50 hover:text-white rounded-full transition-all border border-white/10 backdrop-blur-md"
-            title="Keyboard Shortcuts (?)"
+            className="p-2 bg-black/50 hover:bg-white/15 text-white/60 hover:text-white rounded-full transition-all border border-white/15 backdrop-blur-md"
+            title="Shortcuts (?)"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
-          <button onClick={() => store.closeViewer()} className="p-2 bg-black/40 hover:bg-red-500/80 hover:text-white text-white/80 rounded-full transition-all border border-white/10 shadow-lg backdrop-blur-md">
-            <X className="w-5 h-5" />
+          <button 
+            onClick={() => store.closeViewer()} 
+            className="p-2 bg-black/50 hover:bg-red-500 text-white/80 hover:text-white rounded-full transition-all border border-white/15 shadow-lg backdrop-blur-md"
+            title="Close (Esc)"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Main Image Area */}
+      {/* Main Image Area with Direct 1:1 Manipulation */}
       <div 
-        className="w-full h-full flex items-center justify-center relative flex-1 touch-none"
+        className="w-full h-full flex items-center justify-center relative flex-1 touch-none overflow-hidden"
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -274,22 +487,39 @@ export const Viewer: React.FC = () => {
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
+        {/* Left Arrow Button — Touch-Protected with Instant Response */}
         <button 
-          onClick={(e) => { e.stopPropagation(); store.prevPhoto(); }}
-          className="absolute left-3 sm:left-6 p-3 sm:p-4 rounded-full bg-black/20 hover:bg-black/60 text-white/50 hover:text-white transition-all backdrop-blur-sm z-10 disabled:opacity-0"
+          type="button"
+          onTouchStart={(e) => { e.stopPropagation(); }}
+          onTouchMove={(e) => { e.stopPropagation(); }}
+          onTouchEnd={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (currentIndex > 0) store.prevPhoto();
+          }}
+          onClick={(e) => { 
+            e.stopPropagation(); 
+            if (currentIndex > 0) store.prevPhoto(); 
+          }}
+          className={`absolute left-3 sm:left-6 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/90 active:scale-90 active:bg-primary border border-white/25 text-white transition-all backdrop-blur-md z-30 shadow-2xl disabled:opacity-0 disabled:pointer-events-none cursor-pointer ${
+            !showChrome ? 'opacity-0 pointer-events-none' : ''
+          }`}
           disabled={currentIndex === 0}
+          title="Previous Photo"
         >
-          <ChevronLeft size={28} />
+          <ChevronLeft size={30} />
         </button>
 
         {imageUrl ? (
           <img 
             src={imageUrl} 
             alt={photo.name}
-            className={`max-w-full max-h-full transition-transform duration-200 ${isPanning ? 'cursor-grabbing' : (zoom > 1 ? 'cursor-grab' : '')}`}
+            className={`max-w-full max-h-full ${isPanning ? 'cursor-grabbing' : (zoom > 1 ? 'cursor-grab' : '')}`}
             style={{ 
-              transform: `scale(${zoom}) translate(${panPos.x / zoom}px, ${panPos.y / zoom}px)`,
-              objectFit: 'contain'
+              transform: `translate3d(${dragX}px, ${dragY}px, 0px) scale(${zoom}) translate(${panPos.x / zoom}px, ${panPos.y / zoom}px)`,
+              transition: isDragging ? 'none' : 'transform 0.26s cubic-bezier(0.2, 0.9, 0.4, 1.1)',
+              objectFit: 'contain',
+              willChange: 'transform',
             }}
             draggable={false}
           />
@@ -300,20 +530,37 @@ export const Viewer: React.FC = () => {
           </div>
         )}
 
+        {/* Right Arrow Button — Touch-Protected with Instant Response */}
         <button 
-          onClick={(e) => { e.stopPropagation(); store.nextPhoto(); }}
-          className="absolute right-3 sm:right-6 p-3 sm:p-4 rounded-full bg-black/20 hover:bg-black/60 text-white/50 hover:text-white transition-all backdrop-blur-sm z-10 disabled:opacity-0"
+          type="button"
+          onTouchStart={(e) => { e.stopPropagation(); }}
+          onTouchMove={(e) => { e.stopPropagation(); }}
+          onTouchEnd={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (currentIndex < store.filteredPhotos.length - 1) store.nextPhoto();
+          }}
+          onClick={(e) => { 
+            e.stopPropagation(); 
+            if (currentIndex < store.filteredPhotos.length - 1) store.nextPhoto(); 
+          }}
+          className={`absolute right-3 sm:right-6 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/90 active:scale-90 active:bg-primary border border-white/25 text-white transition-all backdrop-blur-md z-30 shadow-2xl disabled:opacity-0 disabled:pointer-events-none cursor-pointer ${
+            !showChrome ? 'opacity-0 pointer-events-none' : ''
+          }`}
           disabled={currentIndex === store.filteredPhotos.length - 1}
+          title="Next Photo"
         >
-          <ChevronRight size={28} />
+          <ChevronRight size={30} />
         </button>
       </div>
 
-      {/* Filmstrip Bottom — adaptive height + iOS safe area */}
+      {/* Filmstrip Bottom — Safe Area Bottom Protected */}
       <div 
         ref={parentRef}
-        className={`absolute bottom-0 w-full ${FILMSTRIP_H} bg-[#1a1a1a] border-t border-[#2a2a2a] overflow-x-auto scrollbar-hide select-none flex items-center`}
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        className={`absolute bottom-0 w-full h-20 sm:h-24 bg-[#141416]/95 border-t border-[#27272a] overflow-x-auto scrollbar-hide select-none flex items-center transition-all duration-200 ${
+          showChrome ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'
+        }`}
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 2px)' }}
       >
         <div
           className="h-full flex items-center relative"

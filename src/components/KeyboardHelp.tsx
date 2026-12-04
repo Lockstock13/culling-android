@@ -7,9 +7,11 @@ interface KeyboardHelpProps {
 
 const shortcuts = [
   { keys: ['←', '→'], label: 'Previous / Next photo' },
-  { keys: ['1', '–', '5'], label: 'Set star rating (1–5)' },
-  { keys: ['0'], label: 'Clear rating' },
+  { keys: ['1', '–', '5'], label: 'Star rating (1–5)' },
+  { keys: ['6', '–', '9'], label: 'Bridge Color Labels (Red, Yel, Grn, Blu)' },
+  { keys: ['0'], label: 'Clear rating & label' },
   { keys: ['X'], label: 'Mark as rejected' },
+  { keys: ['I'], label: 'Toggle Metadata Inspector' },
   { keys: ['G', 'Esc'], label: 'Return to grid' },
   { keys: ['F'], label: 'Toggle fullscreen' },
   { keys: ['Space'], label: 'Quick zoom toggle' },
@@ -17,10 +19,12 @@ const shortcuts = [
 ];
 
 const mobileGestures = [
-  { action: 'Swipe left/right', label: 'Next / Previous photo' },
-  { action: 'Pinch', label: 'Zoom in/out' },
-  { action: 'Double tap', label: 'Zoom 100%' },
-  { action: 'Tap center', label: 'Toggle UI overlays (coming soon)' },
+  { action: '1:1 Swipe', label: 'Fluid photo carousel (with inertia)' },
+  { action: 'Flick Up ↑', label: 'Assign 5 Stars' },
+  { action: 'Flick Down ↓', label: 'Reject Photo (X)' },
+  { action: 'Double Tap', label: 'Focal Zoom to Tap Point' },
+  { action: 'Pinch', label: 'Continuous optical zoom' },
+  { action: 'Tap Center', label: 'Toggle UI / Immersive mode' },
 ];
 
 export const KeyboardHelp: React.FC<KeyboardHelpProps> = ({ onClose }) => {
