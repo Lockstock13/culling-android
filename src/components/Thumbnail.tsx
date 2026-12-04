@@ -9,7 +9,16 @@ interface ThumbnailProps {
   photo: Photo;
   index: number;
   active?: boolean;
+  compact?: boolean;
 }
+
+const LABEL_DOT: Record<string, string> = {
+  red: 'bg-red-500',
+  yellow: 'bg-yellow-500',
+  green: 'bg-green-500',
+  blue: 'bg-blue-500',
+  purple: 'bg-purple-500',
+};
 
 const triggerHaptic = async (style: ImpactStyle = ImpactStyle.Medium) => {
   try {
@@ -21,7 +30,7 @@ const triggerHaptic = async (style: ImpactStyle = ImpactStyle.Medium) => {
   }
 };
 
-export const Thumbnail = memo(({ photo, index, active }: ThumbnailProps) => {
+export const Thumbnail = memo(({ photo, index, active, compact }: ThumbnailProps) => {
   const [thumbUrl, setThumbUrl] = useState<string | null>(photo.thumbnailUrl || null);
   const [isPressing, setIsPressing] = useState(false);
   const store = usePhotoStore();
@@ -142,9 +151,61 @@ export const Thumbnail = memo(({ photo, index, active }: ThumbnailProps) => {
     store.toggleSelection(photo.id);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (isSelectionMode) store.toggleSelection(photo.id);
+      else store.openViewer(index);
+    }
+  };
+
+  // Compact mode — used by the viewer filmstrip. Renders just the image,
+  // rating and label dot so an 80px strip stays clean and legible.
+  if (compact) {
+    return (
+      <div
+        className={`relative w-full h-full bg-surface rounded overflow-hidden ${
+          active ? 'ring-2 ring-primary' : ''
+        } ${photo.rejected ? 'opacity-45 grayscale' : ''}`}
+      >
+        {thumbUrl ? (
+          <img
+            src={thumbUrl}
+            alt={photo.name}
+            className="w-full h-full object-cover pointer-events-none select-none"
+            loading="lazy"
+            draggable={false}
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-text-muted text-[10px]">
+            …
+          </div>
+        )}
+        {photo.colorLabel && (
+          <span className={`absolute top-1 left-1 w-1.5 h-1.5 rounded-full ${LABEL_DOT[photo.colorLabel] || 'bg-purple-500'}`} />
+        )}
+        {photo.rating > 0 && (
+          <span className="absolute bottom-0.5 right-0.5 flex items-center gap-0.5 rounded bg-black/75 px-1 py-px text-[9px] font-bold leading-none text-yellow-400">
+            {photo.rating}
+            <Star size={7} fill="currentColor" />
+          </span>
+        )}
+        {photo.rejected && (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <X size={20} className="text-red-400 drop-shadow" />
+          </span>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div 
-      className={`relative w-full h-full bg-surface rounded-md overflow-hidden cursor-pointer group border transition-all select-none ${
+      role="button"
+      tabIndex={0}
+      aria-label={`${photo.name}${photo.rating ? `, ${photo.rating} stars` : ''}${photo.rejected ? ', rejected' : ''}`}
+      aria-pressed={isSelected}
+      className={`relative w-full h-full bg-surface rounded-md overflow-hidden cursor-pointer group border transition-all select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
         isPressing ? 'scale-[0.97] brightness-110 ring-2 ring-primary/50' : ''
       } ${
         active 
@@ -162,6 +223,7 @@ export const Thumbnail = memo(({ photo, index, active }: ThumbnailProps) => {
         touchAction: 'pan-y',
       }}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -169,20 +231,23 @@ export const Thumbnail = memo(({ photo, index, active }: ThumbnailProps) => {
       onContextMenu={handleContextMenu}
     >
       {/* Selection Overlay Checkbox */}
-      <div 
-        className={`absolute top-2 left-2 z-10 p-1.5 rounded-full backdrop-blur-md shadow-md transition-all active:scale-90 ${
+      <button
+        type="button"
+        aria-label={isSelected ? `Deselect ${photo.name}` : `Select ${photo.name}`}
+        aria-pressed={isSelected}
+        className={`absolute top-2 left-2 z-10 p-2 rounded-full backdrop-blur-md shadow-md transition-all active:scale-90 ${
           isSelected 
             ? 'opacity-100 ring-2 ring-primary bg-primary text-white scale-110 shadow-lg shadow-primary/30' 
             : isSelectionMode 
               ? 'opacity-85 text-white/70 border border-white/25 bg-black/60' 
-              : 'opacity-40 sm:opacity-0 sm:group-hover:opacity-100 text-white/60 border border-white/20 bg-black/50'
+              : 'opacity-0 sm:group-hover:opacity-100 text-white/60 border border-white/20 bg-black/50'
         }`}
         onClick={handleCheckboxClick}
         onTouchStart={(e) => e.stopPropagation()}
-        onTouchEnd={handleCheckboxClick}
+        onTouchEnd={(e) => e.stopPropagation()}
       >
         <CheckCircle2 size={18} className={isSelected ? 'text-white' : 'currentColor'} />
-      </div>
+      </button>
 
       {/* Reject Overlay */}
       {photo.rejected && (

@@ -91,7 +91,7 @@ function App() {
   return (
     // Use dvh (dynamic viewport height) for mobile where the URL bar collapses
     <div className="w-screen flex flex-col bg-background text-text overflow-hidden" style={{ height: '100dvh' }}>
-      <TopBar />
+      {photoCount > 0 && <TopBar />}
       
       <main className="flex-1 relative overflow-hidden">
         {photoCount === 0 ? <HomeScreen /> : <ExplorerGrid />}

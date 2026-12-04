@@ -45,6 +45,7 @@ interface PhotoState {
   setFilterRating: (rating: number) => void;
   setFilterColorLabel: (label: 'all' | 'none' | 'red' | 'yellow' | 'green' | 'blue' | 'purple') => void;
   setShowRejected: (show: boolean) => void;
+  resetFilters: () => void;
   startImport: (total: number) => void;
   finishImport: () => void;
   incrementMetaDone: () => void;
@@ -74,7 +75,7 @@ const applySortAndFilter = (
   } else if (filterRating === -1) {
     result = result.filter(p => !p.rejected && p.rating === 0);
   } else if (filterRating > 0) {
-    result = result.filter(p => !p.rejected && p.rating === filterRating);
+    result = result.filter(p => !p.rejected && p.rating >= filterRating);
   } else {
     if (!showRejected) {
       result = result.filter(p => !p.rejected);
@@ -237,6 +238,14 @@ export const usePhotoStore = create<PhotoState>((set) => ({
   setShowRejected: (show) => set((state) => ({
     showRejected: show,
     filteredPhotos: applySortAndFilter(state.photos, state.filterRating, state.filterColorLabel, show, state.sortBy, state.sortDirection),
+    currentPhotoIndex: 0,
+  })),
+
+  resetFilters: () => set((state) => ({
+    filterRating: 0,
+    filterColorLabel: 'all',
+    showRejected: true,
+    filteredPhotos: applySortAndFilter(state.photos, 0, 'all', true, state.sortBy, state.sortDirection),
     currentPhotoIndex: 0,
   })),
 

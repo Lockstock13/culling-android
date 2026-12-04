@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { processImportBatch, processImportNativeFolder } from '../services/imageService';
 import { isNativeAndroid } from '../services/nativeFolder';
 import { FolderUp, FileUp, Zap, Star, Download } from 'lucide-react';
@@ -30,13 +30,72 @@ export const HomeScreen: React.FC = () => {
     }
   };
 
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Recursively walk dropped directories (Chromium exposes FileSystemEntry API).
+  const collectDroppedFiles = async (dt: DataTransfer): Promise<File[]> => {
+    const entries = Array.from(dt.items || [])
+      .map(item => (item as any).webkitGetAsEntry?.())
+      .filter(Boolean);
+
+    if (entries.length === 0) return Array.from(dt.files);
+
+    const files: File[] = [];
+    const readEntry = (entry: any): Promise<void> => new Promise(resolve => {
+      if (entry.isFile) {
+        entry.file((file: File) => { files.push(file); resolve(); }, () => resolve());
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const readBatch = () => reader.readEntries(async (batch: any[]) => {
+          if (batch.length === 0) return resolve();
+          await Promise.all(batch.map(readEntry));
+          readBatch();
+        }, () => resolve());
+        readBatch();
+      } else {
+        resolve();
+      }
+    });
+
+    await Promise.all(entries.map(readEntry));
+    return files;
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const dropped = await collectDroppedFiles(e.dataTransfer);
+    const files = dropped.filter(isImageOrRaw);
+    if (files.length > 0) processImportBatch(files);
+  };
+
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center relative overflow-hidden bg-background select-none">
+    <div
+      className="w-full h-full flex flex-col items-center justify-center relative overflow-hidden bg-background select-none"
+      onDragEnter={(e) => { e.preventDefault(); setIsDragging(true); }}
+      onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDragging(false);
+      }}
+      onDrop={handleDrop}
+    >
 
       {/* Subtle radial glow background */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-primary/8 rounded-full blur-[120px]" />
       </div>
+
+      {/* Drag & drop overlay */}
+      {isDragging && (
+        <div className="absolute inset-4 z-30 rounded-2xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-sm flex flex-col items-center justify-center gap-3 pointer-events-none">
+          <div className="w-14 h-14 rounded-2xl bg-primary/20 border border-primary/40 flex items-center justify-center">
+            <FileUp size={26} className="text-primary" />
+          </div>
+          <p className="text-sm font-semibold text-white">Drop photos or a folder to import</p>
+          <p className="text-xs text-text-muted">JPEG, PNG and RAW files</p>
+        </div>
+      )}
 
       <div className="relative z-10 flex flex-col items-center w-full max-w-sm px-6 py-8 gap-0">
 
@@ -118,9 +177,14 @@ export const HomeScreen: React.FC = () => {
           )}
         </div>
 
+        {/* Format hint */}
+        <p className="mt-5 text-[10px] text-text-muted/70 text-center">
+          JPEG · PNG · RAW (CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2)
+        </p>
+
         {/* Keyboard hint — desktop only */}
-        <p className="hidden sm:block mt-6 text-[10px] text-text-muted/60 text-center">
-          After import — press <kbd className="bg-surface border border-border rounded px-1 py-0.5 font-mono text-[10px]">?</kbd> in viewer for keyboard shortcuts
+        <p className="hidden sm:block mt-2 text-[10px] text-text-muted/50 text-center">
+          Drag & drop works too — press <kbd className="bg-surface border border-border rounded px-1 py-0.5 font-mono text-[10px]">?</kbd> in viewer for shortcuts
         </p>
       </div>
 

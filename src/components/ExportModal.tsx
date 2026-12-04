@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePhotoStore } from '../store/usePhotoStore';
 import { ExportSettings } from '../types';
 import { supportsFileSystemAccess, supportsWebShare, extractFileNumber, startExport, pickExportFolder } from '../services/exportService';
@@ -129,9 +130,9 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   const progressPct = progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-surface text-text w-full sm:max-w-[500px] rounded-t-2xl sm:rounded-xl shadow-2xl border border-border flex flex-col max-h-[94vh]">
+      <div className="bg-surface text-text w-full sm:max-w-[500px] rounded-t-2xl sm:rounded-xl shadow-2xl border border-border flex flex-col max-h-[92dvh]">
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
@@ -157,10 +158,10 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               </div>
               
               <div>
-                <h3 className="text-xl font-bold mb-2">Export Finished!</h3>
-                <p className="text-sm text-text-muted max-w-[280px] mx-auto">
-                  Berhasil export <span className="text-text font-bold">{progress.total / 2}</span> file
-                  {selectedDirName && <span> ke folder <span className="text-primary font-bold">{selectedDirName}</span></span>}.
+                <h3 className="text-xl font-bold mb-2">Export finished</h3>
+                <p className="text-sm text-text-muted max-w-[300px] mx-auto">
+                  <span className="text-text font-bold">{progress.current || progress.total}</span> file{(progress.current || progress.total) === 1 ? '' : 's'} exported
+                  {selectedDirName && <span> to <span className="text-primary font-bold">{selectedDirName}</span></span>}.
                 </p>
                 {settings.folderName && (
                   <p className="text-[11px] text-text-muted mt-2 bg-background/50 py-1 px-3 rounded-full inline-block">
@@ -202,7 +203,7 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               {/* Step 2 — Rename */}
               <div>
                 <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-2 block">Rename</label>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {RENAME_MODES.map(opt => (
                     <button
                       key={opt.value}
@@ -328,7 +329,10 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
         {/* Action buttons */}
         {!isComplete && (
-          <div className="px-5 py-4 border-t border-border shrink-0 space-y-2">
+          <div
+            className="px-5 py-4 border-t border-border shrink-0 space-y-2"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
+          >
 
             {/* Primary: folder picker */}
             <button
@@ -360,6 +364,7 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

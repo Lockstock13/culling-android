@@ -47,6 +47,13 @@ export const ExplorerGrid: React.FC = () => {
     overscan: 3,
   });
 
+  // The virtualizer caches row sizes from the first layout. When the container
+  // width (and therefore the tile height) changes, the cached estimate goes
+  // stale and rows overlap. Re-measure whenever the geometry changes.
+  useEffect(() => {
+    rowVirtualizer.measure();
+  }, [rowHeight, gap, columns, rowVirtualizer]);
+
   // ✅ Viewport-aware thumbnail queueing
   // Only queue thumbnails for visible rows + 1 buffer row on each side
   const queueVisibleThumbnails = useCallback(() => {
@@ -88,9 +95,18 @@ export const ExplorerGrid: React.FC = () => {
       }}
     >
       {itemsCount === 0 ? (
-        <div className="flex flex-col items-center justify-center h-full text-text-muted">
-          <p className="text-xl font-medium mb-2">No photos found</p>
-          <p className="text-sm">Try adjusting your filter settings.</p>
+        <div className="flex flex-col items-center justify-center h-full text-text-muted px-6 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-surface border border-border flex items-center justify-center mb-4">
+            <span className="text-2xl">🔍</span>
+          </div>
+          <p className="text-base font-semibold text-text mb-1">No photos match</p>
+          <p className="text-sm mb-5">Try clearing the rating, color label or rejected filters.</p>
+          <button
+            onClick={() => store.resetFilters()}
+            className="px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors"
+          >
+            Clear all filters
+          </button>
         </div>
       ) : (
         <div

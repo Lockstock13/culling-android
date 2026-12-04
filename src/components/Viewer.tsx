@@ -386,8 +386,8 @@ export const Viewer: React.FC = () => {
           )}
         </div>
         
-        {/* Center: Rating Stars & Bridge Color Labels */}
-        <div className="flex items-center gap-2 order-3 sm:order-2 w-full sm:w-auto justify-center">
+        {/* Center: Rating Stars & Bridge Color Labels — desktop only; mobile uses bottom action bar */}
+        <div className="hidden sm:flex items-center gap-2 order-2 w-auto justify-center">
           {/* Rating Stars & Reject */}
           <div className="flex items-center gap-1 bg-black/60 px-2.5 py-1.5 rounded-full border border-white/15 shadow-xl backdrop-blur-md">
             {[1, 2, 3, 4, 5].map(star => (
@@ -442,6 +442,8 @@ export const Viewer: React.FC = () => {
         <div className="flex items-center gap-1.5 order-2 sm:order-3">
           <button
             onClick={() => setShowMeta(v => !v)}
+            aria-label="Toggle EXIF bar"
+            aria-pressed={showMeta}
             className={`p-2 bg-black/50 hover:bg-white/15 text-white/70 hover:text-white rounded-full transition-all border border-white/15 backdrop-blur-md ${
               showMeta ? 'ring-1 ring-primary/60 text-primary' : 'opacity-60'
             }`}
@@ -451,6 +453,8 @@ export const Viewer: React.FC = () => {
           </button>
           <button
             onClick={() => setShowInspector(!showInspector)}
+            aria-label="Toggle metadata inspector"
+            aria-pressed={showInspector}
             className={`p-2 bg-black/50 hover:bg-white/15 text-white/70 hover:text-white rounded-full transition-all border border-white/15 backdrop-blur-md ${
               showInspector ? 'ring-2 ring-primary text-primary' : ''
             }`}
@@ -460,6 +464,7 @@ export const Viewer: React.FC = () => {
           </button>
           <button
             onClick={() => setShowHelp(v => !v)}
+            aria-label="Keyboard shortcuts"
             className="p-2 bg-black/50 hover:bg-white/15 text-white/60 hover:text-white rounded-full transition-all border border-white/15 backdrop-blur-md"
             title="Shortcuts (?)"
           >
@@ -467,6 +472,7 @@ export const Viewer: React.FC = () => {
           </button>
           <button 
             onClick={() => store.closeViewer()} 
+            aria-label="Close viewer"
             className="p-2 bg-black/50 hover:bg-red-500 text-white/80 hover:text-white rounded-full transition-all border border-white/15 shadow-lg backdrop-blur-md"
             title="Close (Esc)"
           >
@@ -554,10 +560,64 @@ export const Viewer: React.FC = () => {
         </button>
       </div>
 
+      {/* Mobile Action Bar — thumb-friendly rating & color labels above filmstrip */}
+      <div
+        className={`sm:hidden absolute bottom-20 left-0 right-0 z-30 px-3 pb-2 transition-all duration-200 ${
+          showChrome ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'
+        }`}
+      >
+        <div className="flex items-center justify-center gap-2">
+          <div className="flex items-center gap-0.5 bg-black/70 backdrop-blur-xl px-2 py-1.5 rounded-full border border-white/15 shadow-2xl">
+            {[1, 2, 3, 4, 5].map(star => (
+              <button
+                key={star}
+                onClick={() => store.updatePhoto(photo.id, { rating: star === photo.rating ? 0 : star, rejected: false })}
+                aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                className={`p-1.5 rounded-full transition-all active:scale-90 ${
+                  photo.rating >= star
+                    ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]'
+                    : 'text-white/35'
+                }`}
+              >
+                <Star size={20} fill={photo.rating >= star ? 'currentColor' : 'none'} />
+              </button>
+            ))}
+            <div className="w-px h-5 bg-white/20 mx-0.5" />
+            <button
+              onClick={() => store.updatePhoto(photo.id, { rating: 0, rejected: !photo.rejected })}
+              aria-label={photo.rejected ? 'Unreject photo' : 'Reject photo'}
+              aria-pressed={photo.rejected}
+              className={`p-1.5 rounded-full transition-all active:scale-90 ${
+                photo.rejected ? 'text-red-500' : 'text-white/35'
+              }`}
+            >
+              <XSquare size={20} />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-black/70 backdrop-blur-xl px-2.5 py-2 rounded-full border border-white/15 shadow-2xl">
+            {BRIDGE_LABELS.map(lbl => {
+              const active = photo.colorLabel === lbl.key;
+              return (
+                <button
+                  key={lbl.key}
+                  onClick={() => store.updatePhoto(photo.id, { colorLabel: active ? null : lbl.key })}
+                  aria-label={`${lbl.name} label`}
+                  aria-pressed={active}
+                  className={`w-6 h-6 rounded-full ${lbl.color} transition-transform active:scale-90 ${
+                    active ? 'ring-2 ring-white scale-110' : 'opacity-45'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       {/* Filmstrip Bottom — Safe Area Bottom Protected */}
       <div 
         ref={parentRef}
-        className={`absolute bottom-0 w-full h-20 sm:h-24 bg-[#141416]/95 border-t border-[#27272a] overflow-x-auto scrollbar-hide select-none flex items-center transition-all duration-200 ${
+        className={`absolute bottom-0 w-full h-20 bg-[#141416]/95 border-t border-[#27272a] overflow-x-auto scrollbar-hide select-none flex items-center transition-all duration-200 ${
           showChrome ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'
         }`}
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 2px)' }}
@@ -583,7 +643,7 @@ export const Viewer: React.FC = () => {
                 }}
               >
                 <div className={`w-full h-full relative ${isActive ? 'ring-2 ring-primary shadow-lg shadow-primary/30 rounded-sm' : 'border border-transparent'}`}>
-                  <Thumbnail photo={p} active={isActive} index={virtualColumn.index} />
+                  <Thumbnail photo={p} active={isActive} index={virtualColumn.index} compact />
                 </div>
               </div>
             );

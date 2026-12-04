@@ -20,8 +20,9 @@ const shortcuts = [
 
 const mobileGestures = [
   { action: '1:1 Swipe', label: 'Fluid photo carousel (with inertia)' },
+  { action: 'Long press', label: 'Select a photo in the grid' },
   { action: 'Flick Up ↑', label: 'Assign 5 Stars' },
-  { action: 'Flick Down ↓', label: 'Reject Photo (X)' },
+  { action: 'Flick Down ↓', label: 'Dismiss viewer, back to grid' },
   { action: 'Double Tap', label: 'Focal Zoom to Tap Point' },
   { action: 'Pinch', label: 'Continuous optical zoom' },
   { action: 'Tap Center', label: 'Toggle UI / Immersive mode' },

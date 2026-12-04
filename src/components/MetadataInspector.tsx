@@ -78,7 +78,7 @@ export const MetadataInspector: React.FC<MetadataInspectorProps> = ({ photo, onC
 
   return (
     <div 
-      className="fixed inset-y-0 right-0 w-80 sm:w-96 bg-[#18181b]/95 backdrop-blur-2xl border-l border-[#27272a] z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200 select-none"
+      className="fixed inset-y-0 right-0 w-full sm:w-96 bg-[#18181b]/95 backdrop-blur-2xl border-l border-[#27272a] z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200 select-none"
       style={{
         paddingTop: 'calc(env(safe-area-inset-top, 0px) + 8px)',
         paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)',

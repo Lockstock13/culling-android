@@ -52,7 +52,8 @@ export const TopBar: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button 
               onClick={() => store.clearSelection()}
-              className="p-1 hover:bg-white/10 rounded-full transition-colors text-text-muted hover:text-white"
+              aria-label="Cancel selection"
+              className="p-1.5 hover:bg-white/10 rounded-full transition-colors text-text-muted hover:text-white"
               title="Cancel Selection"
             >
               <X size={18} />
@@ -91,7 +92,7 @@ export const TopBar: React.FC = () => {
             
             {hasPhotos && (
               <span className="text-xs text-text-muted pl-2 border-l border-border hidden sm:block">
-                {store.filteredPhotos.length}{store.filteredPhotos.length !== store.photos.length ? `/${store.photos.length}` : ''} photos
+                {store.filteredPhotos.length}{store.filteredPhotos.length !== store.photos.length ? ` of ${store.photos.length}` : ''} photos
               </span>
             )}
           </div>
@@ -112,7 +113,7 @@ export const TopBar: React.FC = () => {
                 <option value="date">Date</option>
                 <option value="rating">Rating</option>
               </select>
-              <button onClick={toggleSortDirection} className="hover:text-primary transition-colors p-0.5" title="Toggle Sort Direction">
+              <button onClick={toggleSortDirection} className="hover:text-primary transition-colors p-0.5" title="Toggle Sort Direction" aria-label="Toggle sort direction">
                 {store.sortDirection === 'asc' ? <ArrowDownAZ size={14} /> : <ArrowUpZA size={14} />}
               </button>
             </div>
@@ -149,11 +150,11 @@ export const TopBar: React.FC = () => {
                 onChange={(e) => store.setFilterColorLabel(e.target.value as any)}
               >
                 <option value="all">All Labels</option>
-                <option value="red">🔴 Select (Red)</option>
-                <option value="yellow">🟡 Second (Yellow)</option>
-                <option value="green">🟢 Approved (Green)</option>
-                <option value="blue">🔵 Review (Blue)</option>
-                <option value="purple">🟣 To Do (Purple)</option>
+                <option value="red">Red — Select</option>
+                <option value="yellow">Yellow — Second</option>
+                <option value="green">Green — Approved</option>
+                <option value="blue">Blue — Review</option>
+                <option value="purple">Purple — To Do</option>
                 <option value="none">No Label</option>
               </select>
             </div>
@@ -163,6 +164,8 @@ export const TopBar: React.FC = () => {
             {/* Show/Hide Rejected toggle */}
             <button
               onClick={() => store.setShowRejected(!store.showRejected)}
+              aria-label={store.showRejected ? 'Hide rejected photos' : 'Show rejected photos'}
+              aria-pressed={!store.showRejected}
               className={`flex items-center gap-1 text-xs transition-colors p-1 rounded ${store.showRejected ? 'text-text-muted hover:text-text' : 'text-red-400 hover:text-red-300'}`}
               title={store.showRejected ? 'Hide Rejected' : 'Show Rejected'}
             >

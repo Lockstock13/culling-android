@@ -32,7 +32,7 @@ export const MobileNavBar: React.FC = () => {
       {/* Filter/Sort Menu (Slide-up) */}
       {showFilterMenu && (
         <div className="absolute bottom-full left-0 right-0 mb-2 px-4 animate-in slide-in-from-bottom-5 duration-200">
-          <div className="bg-surface border border-border rounded-2xl shadow-2xl p-4 overflow-hidden">
+          <div className="bg-surface border border-border rounded-2xl shadow-2xl p-4 overflow-y-auto max-h-[70dvh]">
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold text-text-muted uppercase tracking-wider">Sort & Filter</span>
               <button onClick={() => setShowFilterMenu(false)} className="p-1 hover:bg-white/5 rounded-full transition-colors">
@@ -169,8 +169,15 @@ export const MobileNavBar: React.FC = () => {
               <span>Export {selectedCount}</span>
             </button>
           ) : (
-             <div className="flex flex-col items-center gap-1 text-text-muted italic text-[10px]">
-               <span>Select photos to export</span>
+             <div className="flex flex-col items-center gap-0.5 text-center leading-tight">
+               <span className="text-xs font-semibold text-text">
+                 {store.filteredPhotos.length === store.photos.length
+                   ? `${store.photos.length} photos`
+                   : `${store.filteredPhotos.length} of ${store.photos.length} photos`}
+               </span>
+               <span className="text-[10px] text-text-muted">
+                 {filterLabel()} · tap a photo to open
+               </span>
              </div>
           )}
         </div>
