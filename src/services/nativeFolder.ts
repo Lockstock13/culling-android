@@ -1,15 +1,17 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 type NativeFile = { name: string; data: string; mime?: string };
-type NativeFileEntry = { name: string; uri: string; size?: number; mime?: string; lastModified?: number };
+type NativeFileEntry = { name: string; path?: string; uri: string; size?: number; mime?: string; lastModified?: number };
 
 interface FolderAccessPlugin {
   pickFolder(): Promise<{ uri: string; name?: string }>;
   writeFiles(options: { uri: string; files: NativeFile[]; folderName?: string }): Promise<void>;
-  listFiles(options: { uri: string }): Promise<{ files: NativeFileEntry[] }>;
+  copyFile(options: { sourceUri: string; destUri: string; name: string; folderName?: string; mime?: string }): Promise<void>;
+  listFiles(options: { uri: string; recursive?: boolean }): Promise<{ files: NativeFileEntry[] }>;
   readFile(options: { uri: string }): Promise<{ data: string }>;
   readFileSlice(options: { uri: string; length: number }): Promise<{ data: string }>;
   shareFiles(options: { files: NativeFile[] }): Promise<void>;
+  shareSourceFiles(options: { files: Array<{ sourceUri: string; name: string; mime?: string }> }): Promise<void>;
   updateRating(options: { uri: string; rating: number }): Promise<void>;
 }
 
@@ -30,8 +32,18 @@ export const writeNativeFiles = async (
   return FolderAccess.writeFiles({ uri, files, folderName });
 };
 
-export const listNativeFiles = async (uri: string) => {
-  const res = await FolderAccess.listFiles({ uri });
+export const copyNativeFile = async (
+  sourceUri: string,
+  destUri: string,
+  name: string,
+  folderName?: string,
+  mime?: string,
+) => {
+  return FolderAccess.copyFile({ sourceUri, destUri, name, folderName, mime });
+};
+
+export const listNativeFiles = async (uri: string, recursive = true) => {
+  const res = await FolderAccess.listFiles({ uri, recursive });
   return res.files || [];
 };
 
@@ -47,6 +59,12 @@ export const readNativeFileSlice = async (uri: string, length: number) => {
 
 export const shareNativeFiles = async (files: NativeFile[]) => {
   return FolderAccess.shareFiles({ files });
+};
+
+export const shareNativeSources = async (
+  files: Array<{ sourceUri: string; name: string; mime?: string }>,
+) => {
+  return FolderAccess.shareSourceFiles({ files });
 };
 
 export const updateNativeRating = async (uri: string, rating: number) => {

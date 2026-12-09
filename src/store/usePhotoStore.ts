@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { Photo } from '../types';
 import { saveRatingEntry } from '../services/ratingCache';
-import { updateNativeRating, isNativeAndroid } from '../services/nativeFolder';
+import { queueNativeRating } from '../services/nativeRatingQueue';
+import { isNativeAndroid } from '../services/nativeFolder';
+import { applySortAndFilter } from '../services/photoFilters';
 
 interface ImportProgress {
   total: number;
@@ -59,53 +61,6 @@ interface PhotoState {
   prevPhoto: () => void;
 }
 
-const applySortAndFilter = (
-  photos: Photo[], 
-  filterRating: number, 
-  filterColorLabel: string, 
-  showRejected: boolean, 
-  sortBy: string, 
-  sortDirection: string
-) => {
-  let result = [...photos];
-  
-  // 1. Rating filter
-  if (filterRating === -2) {
-    result = result.filter(p => p.rejected);
-  } else if (filterRating === -1) {
-    result = result.filter(p => !p.rejected && p.rating === 0);
-  } else if (filterRating > 0) {
-    result = result.filter(p => !p.rejected && p.rating >= filterRating);
-  } else {
-    if (!showRejected) {
-      result = result.filter(p => !p.rejected);
-    }
-  }
-
-  // 2. Color Label filter (Adobe Bridge Standard)
-  if (filterColorLabel && filterColorLabel !== 'all') {
-    if (filterColorLabel === 'none') {
-      result = result.filter(p => !p.colorLabel);
-    } else {
-      result = result.filter(p => p.colorLabel === filterColorLabel);
-    }
-  }
-  
-  result.sort((a, b) => {
-    let comparison = 0;
-    if (sortBy === 'name') {
-      comparison = a.name.localeCompare(b.name);
-    } else if (sortBy === 'rating') {
-      comparison = (a.rating || 0) - (b.rating || 0);
-    } else if (sortBy === 'date') {
-      comparison = (a.dateTaken || 0) - (b.dateTaken || 0);
-    }
-    return sortDirection === 'asc' ? comparison : -comparison;
-  });
-  
-  return result;
-};
-
 export const usePhotoStore = create<PhotoState>((set) => ({
   photos: [],
   filteredPhotos: [],
@@ -142,15 +97,12 @@ export const usePhotoStore = create<PhotoState>((set) => ({
         const rating = updates.rating !== undefined ? updates.rating : original.rating;
         const rejected = updates.rejected !== undefined ? updates.rejected : original.rejected;
         const colorLabel = updates.colorLabel !== undefined ? updates.colorLabel : original.colorLabel;
-        setTimeout(() => {
-          saveRatingEntry(id, rating, rejected, colorLabel);
-          // ✅ Also sync directly to original file on Android if possible
-          if (rating > 0 && isNativeAndroid() && original.nativeUri) {
-             updateNativeRating(original.nativeUri, rating).catch(e => {
-                console.error("Direct metadata sync failed:", e);
-             });
-          }
-        }, 0);
+        saveRatingEntry(id, rating, rejected, colorLabel);
+        // Also sync directly to the original file on Android. The queue
+        // debounces bursts and serialises writes per URI.
+        if (isNativeAndroid() && original.nativeUri) {
+          queueNativeRating(original.nativeUri, rating);
+        }
       }
     }
 

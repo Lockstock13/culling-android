@@ -37,26 +37,47 @@ export const getRatingEntry = (id: string): RatingEntry | null =>
   getCache()[id] ?? null;
 
 // ─── Write ───────────────────────────────────────────────────
-const flush = (map: RatingMap) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-    _cache = map;
-  } catch {
-    // localStorage full — trim and retry
-    trimOldest(map);
-  }
-};
+// Serialising the whole map on every keystroke is expensive at 10k photos.
+// Mutate the in-memory cache immediately and coalesce disk writes.
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 const trimOldest = (map: RatingMap) => {
   const entries = Object.entries(map).sort((a, b) => a[1].updatedAt - b[1].updatedAt);
   const trimmed = Object.fromEntries(entries.slice(-Math.floor(MAX_ENTRIES * 0.75)));
+  _cache = trimmed;
+  return trimmed;
+};
+
+const flushNow = () => {
+  if (flushTimer !== null) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (!_cache) return;
+
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
-    _cache = trimmed;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(_cache));
   } catch {
-    // Storage still full — give up silently
+    // localStorage full — trim and retry once
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(trimOldest(_cache)));
+    } catch {
+      // Storage still full — give up silently
+    }
   }
 };
+
+const scheduleFlush = () => {
+  if (flushTimer !== null) return;
+  flushTimer = setTimeout(flushNow, 300);
+};
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushNow);
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushNow();
+  });
+}
 
 export const saveRatingEntry = (
   id: string, 
@@ -64,16 +85,16 @@ export const saveRatingEntry = (
   rejected: boolean, 
   colorLabel?: 'red' | 'yellow' | 'green' | 'blue' | 'purple' | null
 ) => {
-  const map = { ...getCache() };
+  const map = getCache();
   map[id] = { rating, rejected, colorLabel, updatedAt: Date.now() };
 
   // Keep the map bounded
-  const keys = Object.keys(map);
-  if (keys.length > MAX_ENTRIES) {
+  if (Object.keys(map).length > MAX_ENTRIES) {
     trimOldest(map);
+    flushNow();
     return;
   }
-  flush(map);
+  scheduleFlush();
 };
 
 // ─── Batch restore (call after grouping photos) ──────────────

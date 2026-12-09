@@ -100,7 +100,7 @@ function App() {
 
       {/* Show standard footer on desktop, mobile navbar on mobile when photos exist */}
       <footer className="hidden sm:flex shrink-0 h-6 bg-surface border-t border-border items-center px-4 text-[10px] text-text-muted justify-between">
-        <span>PhotoCull Pro 1.0</span>
+        <span>PhotoCull Pro {__APP_VERSION__}</span>
         <span className="truncate max-w-[60%] text-right">{statusMessage()}</span>
       </footer>
 

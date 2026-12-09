@@ -97,6 +97,7 @@ export const processImportNativeFolder = async () => {
     });
     (file as any).__nativeUri = entry.uri;
     (file as any).__nativeMime = entry.mime || 'image/jpeg';
+    (file as any).__nativePath = entry.path || entry.name;
     files.push(file);
     if (i % 25 === 0) {
       await new Promise<void>(r => setTimeout(r, 0));
@@ -128,12 +129,13 @@ export const processImportBatch = async (files: File[]) => {
   const quickPhotos: Photo[] = imageFiles.map(f => {
     const ext = getExt(f.name);
     const basename = ext ? f.name.slice(0, -(ext.length + 1)) : f.name;
+    const rel = (f as any).__nativePath || (f as any).webkitRelativePath || f.name;
     return {
-      id: `import-${f.name}-${f.lastModified}`,
+      id: `import-${rel}-${f.lastModified}`,
       file: f,
       rawFile: undefined,
       name: basename,
-      path: (f as any).webkitRelativePath || f.name,
+      path: rel,
       size: f.size,
       lastModified: f.lastModified,
       rating: 0,
@@ -166,16 +168,19 @@ export const processImportBatch = async (files: File[]) => {
   for (let i = 0; i < imageFiles.length; i++) {
     const file = imageFiles[i];
     const ext = getExt(file.name);
-    const basename = ext ? file.name.slice(0, -(ext.length + 1)) : file.name;
+    // Key by relative path so nested folders with the same basename stay
+    // separate (e.g. Day1/IMG_0001.JPG vs Day2/IMG_0001.JPG).
+    const rel = (file as any).__nativePath || (file as any).webkitRelativePath || file.name;
+    const groupKey = rel.replace(/\.[^/.]+$/, '');
 
-    if (!fileGroups.has(basename)) {
-      fileGroups.set(basename, {
-        path: (file as any).webkitRelativePath || file.name,
+    if (!fileGroups.has(groupKey)) {
+      fileGroups.set(groupKey, {
+        path: rel,
         lastModified: file.lastModified,
         size: 0,
       });
     }
-    const group = fileGroups.get(basename)!;
+    const group = fileGroups.get(groupKey)!;
 
     if (IMAGE_EXTS.has(ext)) {
       // Prefer JPEGs for preview; only take the first image ext found
@@ -196,14 +201,15 @@ export const processImportBatch = async (files: File[]) => {
   }
 
   const groupedPhotos: Photo[] = [];
-  fileGroups.forEach((group, basename) => {
+  fileGroups.forEach((group, groupKey) => {
     const previewFile = group.jpeg || group.raw;
     if (!previewFile) return;
+    const displayName = (group.path.split('/').pop() || groupKey).replace(/\.[^/.]+$/, '');
     groupedPhotos.push({
-      id: `${basename}-${group.lastModified}`,
+      id: `${groupKey}-${group.lastModified}`,
       file: previewFile,
       rawFile: group.raw,
-      name: basename,
+      name: displayName,
       path: group.path,
       size: group.size,
       lastModified: group.lastModified,

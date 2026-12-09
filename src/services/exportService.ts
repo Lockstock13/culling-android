@@ -1,75 +1,13 @@
 import { ExportSettings, Photo } from '../types';
 import { WorkerPool } from './workerQueue';
 import ExportWorker from '../workers/exportWorker?worker';
-import { isNativeAndroid, pickNativeFolder, writeNativeFiles, shareNativeFiles } from './nativeFolder';
+import { isNativeAndroid, pickNativeFolder, writeNativeFiles, shareNativeFiles, shareNativeSources, copyNativeFile } from './nativeFolder';
 import { Capacitor } from '@capacitor/core';
+import { extractFileNumber, generateFilename } from './filename';
+
+export { extractFileNumber, generateFilename };
 
 const exportPool = new WorkerPool<any, any>(() => new ExportWorker(), navigator.hardwareConcurrency || 4);
-
-// ─────────────────────────────────────────────────────────────
-//  Extract trailing camera number from filename
-//  IMG_7823.jpg → "7823" | DSC04521.jpg → "04521"
-// ─────────────────────────────────────────────────────────────
-export const extractFileNumber = (name: string): string => {
-  const base = name.replace(/\.[^/.]+$/, '');
-  const match = base.match(/(\d{3,})\s*$/) || base.match(/(\d{3,})/);
-  return match ? match[1] : base;
-};
-
-// ─────────────────────────────────────────────────────────────
-//  FILENAME GENERATION
-// ─────────────────────────────────────────────────────────────
-export const generateFilename = (
-  settings: ExportSettings,
-  index: number,
-  originalName: string,
-  date?: number,
-  cameraModel?: string,
-): string => {
-  const lastDot = originalName.lastIndexOf('.');
-  const ext = lastDot > -1 ? originalName.substring(lastDot + 1) : 'jpg';
-  const baseName = lastDot > -1 ? originalName.substring(0, lastDot) : originalName;
-
-  switch (settings.renameMode) {
-    case 'original':
-      return originalName;
-
-    case 'filenumber': {
-      // User types a prefix, camera's original file number is appended DIRECTLY
-      // "BEBAS" + "7823" = "BEBAS7823.jpg"
-      const num = extractFileNumber(originalName);
-      const prefix = settings.renamePrefix || '';
-      return `${prefix}${num}.${ext}`;
-    }
-
-    case 'sequence':
-      return `${baseName}_${String(index + 1).padStart(4, '0')}.${ext}`;
-
-    case 'custom': {
-      let name = settings.renamePrefix || baseName;
-      const seqMatch = name.match(/#+/);
-      if (seqMatch) {
-        const seq = String(index + 1).padStart(seqMatch[0].length, '0');
-        name = name.replace(seqMatch[0], seq);
-      }
-      return name ? `${name}.${ext}` : originalName;
-    }
-
-    case 'date': {
-      const d = date ? new Date(date) : new Date();
-      const ds = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-      return `${ds}_${String(index + 1).padStart(4, '0')}.${ext}`;
-    }
-
-    case 'camera': {
-      const cam = (cameraModel || 'Unknown').replace(/[^a-zA-Z0-9]/g, '_').replace(/_+/g, '_');
-      return `${cam}_${String(index + 1).padStart(4, '0')}.${ext}`;
-    }
-
-    default:
-      return originalName;
-  }
-};
 
 // ─────────────────────────────────────────────────────────────
 //  PLATFORM HELPERS
@@ -142,11 +80,33 @@ export const startExport = async (
     const chunk = photos.slice(i, i + batchSize);
     
     // 1. Process batch in parallel (Resize & Quality)
+    // For an untouched export on Android we can copy the original content://
+    // URI natively, avoiding a full-file base64 round trip through the bridge.
+    const passthrough = settings.resolution === 'original' && settings.qualityLevel === 100;
+    // Both folder export and share can stream the original content:// URI
+    // natively on Android; no need to re-encode or base64 it.
+    const canStreamSource = mode !== 'folder' && passthrough;
+
     const processedBatch = await Promise.all(
       chunk.map(async (photo, index) => {
         try {
           const globalIndex = i + index;
-          const newName = generateFilename(settings, globalIndex, photo.name, photo.dateTaken, photo.cameraModel);
+          // Pass-through exports keep the source extension; processed exports
+          // are always re-encoded as JPEG.
+          const namingSource = passthrough
+            ? (photo.file.name || `${photo.name}.jpg`)
+            : `${photo.name}.jpg`;
+          const newName = generateFilename(settings, globalIndex, namingSource, photo.dateTaken, photo.cameraModel);
+
+          if (canStreamSource && photo.nativeUri) {
+            return {
+              directCopy: true as const,
+              name: newName,
+              sourceUri: photo.nativeUri,
+              mime: photo.nativeMime || 'application/octet-stream',
+            };
+          }
+
           const srcFile = await resolveExportFile(photo);
           
           const res = await exportPool.enqueue(photo.id, { file: srcFile, settings, newName });
@@ -163,51 +123,72 @@ export const startExport = async (
       })
     );
 
-    const validBatch = processedBatch.filter(Boolean) as Array<{ blob: Blob; name: string }>;
+    type ProcessedItem =
+      | { directCopy: true; name: string; sourceUri: string; mime: string }
+      | { blob: Blob; name: string };
+
+    const validBatch = processedBatch.filter(Boolean) as ProcessedItem[];
     if (validBatch.length === 0) {
       completed += chunk.length;
       onProgress(completed, total);
       continue;
     }
+    const blobItems = validBatch.filter((v): v is { blob: Blob; name: string } => 'blob' in v);
 
     // 2. Write batch to destination
     if (mode === 'native-folder' && nativeUri) {
-      const nativeFiles = await Promise.all(validBatch.map(async (v) => ({
-        name: v.name,
-        data: await blobToBase64(v.blob),
-        mime: 'image/jpeg'
-      })));
+      for (const v of validBatch) {
+        if ('directCopy' in v) {
+          await copyNativeFile(v.sourceUri, nativeUri, v.name, settings.folderName, v.mime);
+        } else {
+          // One file per bridge call keeps peak memory bounded.
+          await writeNativeFiles(
+            nativeUri,
+            [{ name: v.name, data: await blobToBase64(v.blob), mime: 'image/jpeg' }],
+            settings.folderName,
+          );
+        }
 
-      if (settings.includeCaption && settings.captionText) {
-        for (const v of validBatch) {
+        if (settings.includeCaption && settings.captionText) {
           const txtName = v.name.replace(/\.[^/.]+$/, '') + '.txt';
           const txtBlob = new Blob([settings.captionText], { type: 'text/plain' });
-          nativeFiles.push({ 
-            name: txtName, 
-            data: await blobToBase64(txtBlob), 
-            mime: 'text/plain' 
-          });
+          await writeNativeFiles(
+            nativeUri,
+            [{ name: txtName, data: await blobToBase64(txtBlob), mime: 'text/plain' }],
+            settings.folderName,
+          );
         }
       }
-      await writeNativeFiles(nativeUri, nativeFiles, settings.folderName);
     } 
     else if (mode === 'share') {
       if (isNativeAndroid()) {
-        const nativeFiles = await Promise.all(validBatch.map(async (v) => ({
-          name: v.name,
-          data: await blobToBase64(v.blob),
-          mime: 'image/jpeg'
-        })));
-        await shareNativeFiles(nativeFiles);
+        const sourceItems = validBatch.filter(
+          (v): v is { directCopy: true; name: string; sourceUri: string; mime: string } =>
+            'directCopy' in v && !!v.sourceUri,
+        );
+
+        if (sourceItems.length > 0) {
+          await shareNativeSources(
+            sourceItems.map(v => ({ sourceUri: v.sourceUri, name: v.name, mime: v.mime })),
+          );
+        }
+        if (blobItems.length > 0) {
+          const nativeFiles = await Promise.all(blobItems.map(async (v) => ({
+            name: v.name,
+            data: await blobToBase64(v.blob),
+            mime: 'image/jpeg'
+          })));
+          await shareNativeFiles(nativeFiles);
+        }
       } else {
-        await exportViaShare(validBatch);
+        await exportViaShare(blobItems);
       }
     } 
     else if (dirHandle) {
-      await writeToDirectory(validBatch, settings, dirHandle);
+      await writeToDirectory(blobItems, settings, dirHandle);
     } 
     else {
-      await exportViaShare(validBatch);
+      await exportViaShare(blobItems);
     }
 
     // 3. Update progress

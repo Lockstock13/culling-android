@@ -1,4 +1,23 @@
+import { thumbnail as extractEmbeddedThumbnail } from 'exifr';
 import { getThumbnail, saveThumbnail } from '../services/db';
+
+/**
+ * Browsers cannot decode most camera RAW files, but almost every RAW contains
+ * a full-size or medium JPEG preview. Fall back to that when the direct
+ * decode fails.
+ */
+const decodeImage = async (file: File): Promise<ImageBitmap> => {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    const preview = await extractEmbeddedThumbnail(file);
+    if (!preview || preview.length === 0) {
+      throw new Error('No decodable image or embedded RAW preview');
+    }
+    const blob = new Blob([preview as unknown as BlobPart], { type: 'image/jpeg' });
+    return createImageBitmap(blob);
+  }
+};
 
 self.onmessage = async (e: MessageEvent) => {
   const { file, id, quality = 0.7, maxWidth = 300 } = e.data;
@@ -12,7 +31,7 @@ self.onmessage = async (e: MessageEvent) => {
     }
 
     // 2. Generate thumbnail using OffscreenCanvas
-    const bitmap = await createImageBitmap(file);
+    const bitmap = await decodeImage(file);
     
     // Calculate aspect ratio
     const scale = Math.min(maxWidth / bitmap.width, maxWidth / bitmap.height);

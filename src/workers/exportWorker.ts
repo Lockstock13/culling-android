@@ -1,4 +1,18 @@
+import { thumbnail as extractEmbeddedThumbnail } from 'exifr';
 import { ExportSettings } from '../types';
+
+/** Browsers cannot decode RAW; fall back to the embedded JPEG preview. */
+const decodeImage = async (file: File): Promise<ImageBitmap> => {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    const preview = await extractEmbeddedThumbnail(file);
+    if (!preview || preview.length === 0) {
+      throw new Error('No decodable image or embedded RAW preview');
+    }
+    return createImageBitmap(new Blob([preview as unknown as BlobPart], { type: 'image/jpeg' }));
+  }
+};
 
 self.onmessage = async (e: MessageEvent) => {
   const { file, settings, newName } = e.data as { file: File, settings: ExportSettings, newName: string };
@@ -11,7 +25,7 @@ self.onmessage = async (e: MessageEvent) => {
       finalBlob = file;
     } else {
       // Process
-      const bitmap = await createImageBitmap(file);
+      const bitmap = await decodeImage(file);
       
       let width = bitmap.width;
       let height = bitmap.height;
