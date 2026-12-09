@@ -38,7 +38,7 @@ Culling a 2 000-photo wedding on a laptop usually means waiting for thumbnails, 
 |---|---|
 | ⚡ **Fast import** | Two-phase import: the grid appears immediately, EXIF and thumbnails fill in behind it. |
 | 📁 **Recursive folder import** | Walks nested folders (depth-limited) and keys photos by relative path, so `Day1/IMG_0001` and `Day2/IMG_0001` stay separate. |
-| ⭐ **Ratings & colour labels** | 1–5 stars plus Adobe Bridge labels (Select, Second, Approved, Review, To Do), with minimum-star filtering. |
+| ⭐ **Ratings & colour labels** | 1–5 stars plus Adobe Bridge labels (Select, Second, Approved, Review, To Do), with exact-star filtering. |
 | 🏷️ **EXIF / XMP sync** | Reads existing camera ratings on import and writes new ones back to the original file on Android. |
 | 🔍 **Metadata inspector** | Histogram, camera/lens, exposure, file properties, and quick rating controls in one panel. |
 | 🖼️ **RAW aware** | JPEG previews for RAW files are extracted from the embedded preview when the browser cannot decode RAW. |

@@ -26,7 +26,7 @@ interface PhotoState {
   // Filters and Sort
   sortBy: 'date' | 'name' | 'rating';
   sortDirection: 'asc' | 'desc';
-  // 0=all, 1-5=min stars, -1=unrated only, -2=rejected only
+  // 0=all, 1-5=exact star count, -1=unrated only, -2=rejected only
   filterRating: number;
   filterColorLabel: 'all' | 'none' | 'red' | 'yellow' | 'green' | 'blue' | 'purple';
   showRejected: boolean;

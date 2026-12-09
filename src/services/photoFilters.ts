@@ -20,7 +20,8 @@ export const applySortAndFilter = (
   } else if (filterRating === -1) {
     result = result.filter(p => !p.rejected && p.rating === 0);
   } else if (filterRating > 0) {
-    result = result.filter(p => !p.rejected && p.rating >= filterRating);
+    // Exact star match: "3 Stars" shows only photos rated exactly 3.
+    result = result.filter(p => !p.rejected && p.rating === filterRating);
   } else {
     if (!showRejected) {
       result = result.filter(p => !p.rejected);
