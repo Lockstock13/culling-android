@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { usePhotoStore } from '../store/usePhotoStore';
-import { processImportBatch } from '../services/imageService';
+import { processImportBatch, processImportNativeFolder } from '../services/imageService';
+import { isNativeAndroid } from '../services/nativeFolder';
 import { 
   FolderUp, FileUp, ArrowDownAZ, ArrowUpZA, Star, SlidersHorizontal, 
   Download, CheckSquare, XSquare, EyeOff, Eye, X
@@ -13,7 +14,15 @@ export const TopBar: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showExportModal, setShowExportModal] = useState(false);
 
-  const handleImportFolder = () => folderInputRef.current?.click();
+  // Android WebView turns <input webkitdirectory> into a plain GET_CONTENT
+  // file picker, so the folder button must use the native SAF tree picker.
+  const handleImportFolder = () => {
+    if (isNativeAndroid()) {
+      void processImportNativeFolder();
+      return;
+    }
+    folderInputRef.current?.click();
+  };
   const handleImportFile = () => fileInputRef.current?.click();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
