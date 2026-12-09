@@ -90,18 +90,18 @@ function App() {
 
   return (
     // Use dvh (dynamic viewport height) for mobile where the URL bar collapses
-    <div className="w-screen flex flex-col bg-background text-text overflow-hidden" style={{ height: '100dvh' }}>
+    <div className="bg-app flex w-screen flex-col overflow-hidden text-text" style={{ height: '100dvh' }}>
       {photoCount > 0 && <TopBar />}
       
-      <main className="flex-1 relative overflow-hidden">
+      <main className="relative flex-1 overflow-hidden">
         {photoCount === 0 ? <HomeScreen /> : <ExplorerGrid />}
         {isViewerOpen && <Viewer />}
       </main>
 
       {/* Show standard footer on desktop, mobile navbar on mobile when photos exist */}
-      <footer className="hidden sm:flex shrink-0 h-6 bg-surface border-t border-border items-center px-4 text-[10px] text-text-muted justify-between">
-        <span>PhotoCull Pro {__APP_VERSION__}</span>
-        <span className="truncate max-w-[60%] text-right">{statusMessage()}</span>
+      <footer className="hidden h-7 shrink-0 items-center justify-between border-t border-border bg-surface/60 px-4 text-[10px] text-text-muted backdrop-blur md:flex">
+        <span className="font-medium tracking-tight">PhotoCull Pro <span className="tabular">{__APP_VERSION__}</span></span>
+        <span className="tabular max-w-[60%] truncate text-right">{statusMessage()}</span>
       </footer>
 
       <ImportProgressBar />

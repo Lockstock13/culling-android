@@ -100,27 +100,31 @@ export const HomeScreen: React.FC = () => {
       <div className="relative z-10 flex flex-col items-center w-full max-w-sm px-6 py-8 gap-0">
 
         {/* Logo mark */}
-        <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center mb-5 shadow-lg shadow-primary/10">
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-            <rect x="2" y="8" width="28" height="20" rx="3" stroke="currentColor" strokeWidth="2" className="text-primary" fill="none"/>
-            <circle cx="16" cy="18" r="5" stroke="currentColor" strokeWidth="2" className="text-primary" fill="none"/>
-            <path d="M10 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="2" className="text-primary" strokeLinecap="round"/>
-          </svg>
+        <div className="relative mb-6">
+          <div className="absolute inset-0 -z-10 rounded-[26px] bg-primary/25 blur-2xl" />
+          <img
+            src="/app-icon.png"
+            alt="PhotoCull Pro"
+            width={84}
+            height={84}
+            className="h-[84px] w-[84px] rounded-[22px] shadow-2xl shadow-black/50 ring-1 ring-white/10"
+            draggable={false}
+          />
         </div>
 
         {/* Title */}
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight text-center mb-1">
+        <h1 className="mb-1.5 text-center text-[26px] font-semibold tracking-tight text-white sm:text-3xl">
           PhotoCull Pro
         </h1>
-        <p className="text-sm text-text-muted text-center mb-6">
-          Professional culling & batch export
+        <p className="mb-7 text-center text-sm text-text-muted">
+          Professional culling &amp; batch export
         </p>
 
         {/* Feature pills */}
-        <div className="flex flex-wrap justify-center gap-1.5 mb-8">
+        <div className="mb-8 flex flex-wrap justify-center gap-1.5">
           {FEATURES.map(({ icon: Icon, text }) => (
-            <span key={text} className="flex items-center gap-1.5 bg-surface border border-border rounded-full px-3 py-1 text-[11px] text-text-muted">
-              <Icon size={11} className="text-primary shrink-0" />
+            <span key={text} className="flex items-center gap-1.5 rounded-full border border-border bg-surface/70 px-3 py-1 text-[11px] font-medium text-text-muted backdrop-blur">
+              <Icon size={11} className="shrink-0 text-primary" />
               {text}
             </span>
           ))}
@@ -135,7 +139,7 @@ export const HomeScreen: React.FC = () => {
                   if (isNative) processImportNativeFolder();
                   else folderInputRef.current?.click();
                 }}
-                className="w-full flex items-center gap-3 bg-primary hover:bg-primary-hover text-white rounded-xl px-5 py-4 font-semibold text-sm transition-all shadow-lg shadow-primary/25 active:scale-[0.98]"
+                className="accent-gradient w-full flex items-center gap-3 rounded-2xl px-5 py-4 text-sm font-semibold text-white shadow-xl shadow-primary/20 transition-all hover:brightness-110 active:scale-[0.98]"
               >
                 <div className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                   <FolderUp size={18} />
@@ -148,7 +152,7 @@ export const HomeScreen: React.FC = () => {
 
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full flex items-center gap-3 bg-surface hover:bg-surface/70 text-text border border-border hover:border-gray-500 rounded-xl px-5 py-4 font-semibold text-sm transition-all active:scale-[0.98]"
+                className="w-full flex items-center gap-3 rounded-2xl border border-border bg-surface/70 px-5 py-4 text-sm font-semibold text-text backdrop-blur transition-all hover:border-white/25 hover:bg-surface active:scale-[0.98]"
               >
                 <div className="w-9 h-9 rounded-lg bg-background/80 border border-border flex items-center justify-center shrink-0">
                   <FileUp size={18} className="text-primary" />
@@ -163,7 +167,7 @@ export const HomeScreen: React.FC = () => {
             <>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full flex items-center gap-3 bg-primary hover:bg-primary-hover text-white rounded-xl px-5 py-4 font-semibold text-sm transition-all shadow-lg shadow-primary/25 active:scale-[0.98]"
+                className="accent-gradient w-full flex items-center gap-3 rounded-2xl px-5 py-4 text-sm font-semibold text-white shadow-xl shadow-primary/20 transition-all hover:brightness-110 active:scale-[0.98]"
               >
                 <div className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                   <FileUp size={18} />

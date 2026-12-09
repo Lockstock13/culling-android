@@ -86,7 +86,7 @@ export const ExplorerGrid: React.FC = () => {
   return (
     <div 
       ref={parentRef} 
-      className="flex-1 overflow-auto bg-background scrollbar-hide pb-20 sm:pb-4"
+      className="scrollbar-hide flex-1 overflow-auto bg-transparent pb-20 md:pb-4"
       style={{ 
         paddingLeft: `${padding / 2}px`,
         paddingRight: `${padding / 2}px`,
@@ -95,15 +95,15 @@ export const ExplorerGrid: React.FC = () => {
       }}
     >
       {itemsCount === 0 ? (
-        <div className="flex flex-col items-center justify-center h-full text-text-muted px-6 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-surface border border-border flex items-center justify-center mb-4">
+        <div className="flex h-full flex-col items-center justify-center px-6 text-center text-text-muted">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface/70">
             <span className="text-2xl">🔍</span>
           </div>
-          <p className="text-base font-semibold text-text mb-1">No photos match</p>
-          <p className="text-sm mb-5">Try clearing the rating, color label or rejected filters.</p>
+          <p className="mb-1 text-base font-semibold tracking-tight text-text">No photos match</p>
+          <p className="mb-5 text-sm">Try clearing the rating, color label or rejected filters.</p>
           <button
             onClick={() => store.resetFilters()}
-            className="px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors"
+            className="accent-gradient rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-primary/20 transition-all hover:brightness-110 active:scale-[0.98]"
           >
             Clear all filters
           </button>

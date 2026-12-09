@@ -2,11 +2,39 @@ import React, { useRef, useState } from 'react';
 import { usePhotoStore } from '../store/usePhotoStore';
 import { processImportBatch, processImportNativeFolder } from '../services/imageService';
 import { isNativeAndroid } from '../services/nativeFolder';
-import { 
-  FolderUp, FileUp, ArrowDownAZ, ArrowUpZA, Star, SlidersHorizontal, 
-  Download, CheckSquare, XSquare, EyeOff, Eye, X
+import {
+  FolderUp, FileUp, ArrowDownAZ, ArrowUpZA, Star, Tags,
+  Download, CheckSquare, XSquare, EyeOff, Eye, X,
 } from 'lucide-react';
 import { ExportModal } from './ExportModal';
+import { FilterMenu } from './FilterMenu';
+
+const RATING_OPTIONS = [
+  { value: 0, label: 'All Stars' },
+  { value: 1, label: '1 Star' },
+  { value: 2, label: '2 Stars' },
+  { value: 3, label: '3 Stars' },
+  { value: 4, label: '4 Stars' },
+  { value: 5, label: '5 Stars' },
+  { value: -1, label: 'Unrated' },
+  { value: -2, label: 'Rejected Only' },
+];
+
+const LABEL_OPTIONS = [
+  { value: 'all', label: 'All Labels' },
+  { value: 'red', label: 'Red — Select', dot: 'bg-red-500' },
+  { value: 'yellow', label: 'Yellow — Second', dot: 'bg-yellow-500' },
+  { value: 'green', label: 'Green — Approved', dot: 'bg-green-500' },
+  { value: 'blue', label: 'Blue — Review', dot: 'bg-blue-500' },
+  { value: 'purple', label: 'Purple — To Do', dot: 'bg-purple-500' },
+  { value: 'none', label: 'No Label', dot: 'border border-zinc-500 bg-transparent' },
+];
+
+const SORT_OPTIONS = [
+  { value: 'name', label: 'Name' },
+  { value: 'date', label: 'Date' },
+  { value: 'rating', label: 'Rating' },
+];
 
 export const TopBar: React.FC = () => {
   const store = usePhotoStore();
@@ -27,7 +55,9 @@ export const TopBar: React.FC = () => {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      const filesArray = Array.from(e.target.files).filter(file => file.type.startsWith('image/') || isRawFile(file));
+      const filesArray = Array.from(e.target.files).filter(
+        file => file.type.startsWith('image/') || isRawFile(file),
+      );
       processImportBatch(filesArray);
       e.target.value = '';
     }
@@ -47,185 +77,173 @@ export const TopBar: React.FC = () => {
 
   return (
     <>
-      <div 
-        className="bg-surface border-b border-border flex items-center justify-between px-3 sm:px-4 text-sm text-text gap-2 relative z-10 shrink-0"
+      <div
+        className="relative z-20 flex shrink-0 items-center gap-3 border-b border-border bg-surface/80 px-3 text-sm text-text backdrop-blur-xl sm:px-4"
         style={{
-          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 6px)',
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 8px)',
           paddingBottom: '8px',
           minHeight: 'calc(3.5rem + env(safe-area-inset-top, 0px))',
         }}
       >
-        
-        {/* Left: Dynamic Selection Mode OR Import buttons */}
+        {/* Left: import / selection summary */}
         {isSelectionMode ? (
-          <div className="flex items-center gap-2 shrink-0">
-            <button 
+          <div className="flex shrink-0 items-center gap-2">
+            <button
               onClick={() => store.clearSelection()}
               aria-label="Cancel selection"
-              className="p-1.5 hover:bg-white/10 rounded-full transition-colors text-text-muted hover:text-white"
+              className="rounded-full p-1.5 text-text-muted transition-colors hover:bg-white/10 hover:text-white"
               title="Cancel Selection"
             >
               <X size={18} />
             </button>
-            <span className="font-bold text-xs sm:text-sm text-primary">
+            <span className="tabular text-xs font-semibold text-text sm:text-sm">
               {store.selectedPhotoIds.size} selected
             </span>
           </div>
         ) : (
-          <div className="flex items-center gap-2 shrink-0">
-            <button 
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button
               onClick={handleImportFolder}
-              className="flex items-center gap-1.5 bg-surface hover:bg-surface/80 border border-border px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-text-muted hover:text-text"
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-white/[0.05] px-2.5 text-xs font-semibold text-text transition-colors hover:bg-white/10"
               title="Import Folder"
             >
-              <FolderUp size={15} />
-              <span className="hidden sm:inline">Folder</span>
+              <FolderUp size={15} className="text-primary" />
+              <span className="hidden sm:inline">Import</span>
             </button>
-            <button 
+            <button
               onClick={handleImportFile}
-              className="flex items-center gap-1.5 bg-surface hover:bg-surface/80 border border-border px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-text-muted hover:text-text"
+              aria-label="Import files"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white/[0.03] text-text-muted transition-colors hover:bg-white/10 hover:text-text"
               title="Import Files"
             >
               <FileUp size={15} />
-              <span className="hidden sm:inline">Files</span>
             </button>
-            
+
             <input type="file" ref={folderInputRef} className="hidden" multiple
-              {...{ webkitdirectory: "true", directory: "true" }}
+              {...{ webkitdirectory: 'true', directory: 'true' }}
               onChange={handleFileChange}
             />
             <input type="file" ref={fileInputRef} className="hidden" multiple
               accept="image/*,.cr2,.cr3,.nef,.arw,.dng,.raf,.orf,.rw2"
               onChange={handleFileChange}
             />
-            
+
             {hasPhotos && (
-              <span className="text-xs text-text-muted pl-2 border-l border-border hidden sm:block">
-                {store.filteredPhotos.length}{store.filteredPhotos.length !== store.photos.length ? ` of ${store.photos.length}` : ''} photos
-              </span>
+              <div className="ml-1.5 hidden flex-col leading-none sm:flex">
+                <span className="tabular text-xs font-semibold text-text">
+                  {store.filteredPhotos.length}
+                  {store.filteredPhotos.length !== store.photos.length && (
+                    <span className="font-normal text-text-muted"> / {store.photos.length}</span>
+                  )}
+                </span>
+                <span className="mt-0.5 text-[10px] text-text-muted">photos</span>
+              </div>
             )}
           </div>
         )}
 
-        {/* Center: Sort/Filter + Bridge Color Labels — HIDDEN ON MOBILE */}
+        <div className="flex-1" />
+
+        {/* Filters */}
         {hasPhotos && (
-          <div className="hidden sm:flex items-center gap-2.5 bg-background rounded-md px-2.5 py-1 border border-border">
-            {/* Sort */}
-            <div className="flex items-center gap-1.5">
-              <SlidersHorizontal size={14} className="text-text-muted" />
-              <select 
-                className="bg-transparent outline-none text-text text-xs cursor-pointer"
-                value={store.sortBy}
-                onChange={(e) => store.setSortBy(e.target.value as any)}
-              >
-                <option value="name">Name</option>
-                <option value="date">Date</option>
-                <option value="rating">Rating</option>
-              </select>
-              <button onClick={toggleSortDirection} className="hover:text-primary transition-colors p-0.5" title="Toggle Sort Direction" aria-label="Toggle sort direction">
-                {store.sortDirection === 'asc' ? <ArrowDownAZ size={14} /> : <ArrowUpZA size={14} />}
-              </button>
-            </div>
+          <div className="hidden items-center gap-1.5 md:flex">
+            <FilterMenu
+              label="Sort"
+              ariaLabel="Sort photos"
+              icon={<ArrowDownAZ size={14} />}
+              value={store.sortBy}
+              options={SORT_OPTIONS}
+              onChange={v => store.setSortBy(v as 'name' | 'date' | 'rating')}
+            />
+            <button
+              onClick={toggleSortDirection}
+              aria-label="Toggle sort direction"
+              title={store.sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 bg-surface/50 text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+            >
+              {store.sortDirection === 'asc' ? <ArrowDownAZ size={15} /> : <ArrowUpZA size={15} />}
+            </button>
 
-            <div className="w-px h-4 bg-border" />
+            <FilterMenu
+              label="Stars"
+              ariaLabel="Filter by star rating"
+              icon={<Star size={14} />}
+              value={store.filterRating}
+              options={RATING_OPTIONS}
+              onChange={v => store.setFilterRating(Number(v))}
+              active={store.filterRating !== 0}
+            />
 
-            {/* Star Rating Filter */}
-            <div className="flex items-center gap-1.5">
-              <Star size={14} className="text-text-muted" />
-              <select 
-                className="bg-transparent outline-none text-text text-xs cursor-pointer"
-                value={store.filterRating}
-                onChange={(e) => store.setFilterRating(Number(e.target.value))}
-              >
-                <option value="0">All Stars</option>
-                <option value="1">1 Star</option>
-                <option value="2">2 Stars</option>
-                <option value="3">3 Stars</option>
-                <option value="4">4 Stars</option>
-                <option value="5">5 Stars</option>
-                <option value="-1">Unrated</option>
-                <option value="-2">Rejected Only</option>
-              </select>
-            </div>
+            <FilterMenu
+              label="Label"
+              ariaLabel="Filter by colour label"
+              icon={<Tags size={14} />}
+              value={store.filterColorLabel}
+              options={LABEL_OPTIONS}
+              onChange={v => store.setFilterColorLabel(v as typeof store.filterColorLabel)}
+              active={store.filterColorLabel !== 'all'}
+            />
 
-            <div className="w-px h-4 bg-border" />
-
-            {/* Adobe Bridge Color Label Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-red-500 via-green-500 to-blue-500 shrink-0" />
-              <select
-                className="bg-transparent outline-none text-text text-xs cursor-pointer"
-                value={store.filterColorLabel}
-                onChange={(e) => store.setFilterColorLabel(e.target.value as any)}
-              >
-                <option value="all">All Labels</option>
-                <option value="red">Red — Select</option>
-                <option value="yellow">Yellow — Second</option>
-                <option value="green">Green — Approved</option>
-                <option value="blue">Blue — Review</option>
-                <option value="purple">Purple — To Do</option>
-                <option value="none">No Label</option>
-              </select>
-            </div>
-
-            <div className="w-px h-4 bg-border" />
-
-            {/* Show/Hide Rejected toggle */}
             <button
               onClick={() => store.setShowRejected(!store.showRejected)}
               aria-label={store.showRejected ? 'Hide rejected photos' : 'Show rejected photos'}
               aria-pressed={!store.showRejected}
-              className={`flex items-center gap-1 text-xs transition-colors p-1 rounded ${store.showRejected ? 'text-text-muted hover:text-text' : 'text-red-400 hover:text-red-300'}`}
+              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+                store.showRejected
+                  ? 'border-border/80 bg-surface/50 text-text-muted hover:bg-surface-2 hover:text-text'
+                  : 'border-red-500/40 bg-red-500/10 text-red-400'
+              }`}
               title={store.showRejected ? 'Hide Rejected' : 'Show Rejected'}
             >
-              {store.showRejected ? <Eye size={13} /> : <EyeOff size={13} />}
-              <span className="hidden lg:inline">{store.showRejected ? 'Hide Rejects' : 'Show Rejects'}</span>
+              {store.showRejected ? <Eye size={15} /> : <EyeOff size={15} />}
             </button>
+
+            <div className="mx-1 h-5 w-px bg-border" />
           </div>
         )}
 
-        {/* Right: Select + Export (Responsive hide mobile) */}
-        <div className="flex items-center gap-2 shrink-0">
-          
+        {/* Right: select + export */}
+        <div className="flex shrink-0 items-center gap-1.5">
           {hasPhotos && (
-            <div className="flex items-center gap-1">
-              <button 
-                onClick={() => store.selectAll()}
-                className="flex items-center gap-1 text-xs px-2 py-1.5 text-text-muted hover:text-text hover:bg-surface rounded transition-colors"
-                title="Select All"
-              >
-                <CheckSquare size={14} />
-                <span className="hidden sm:inline">All</span>
-              </button>
-              {store.selectedPhotoIds.size > 0 && (
-                <button 
-                  onClick={() => store.clearSelection()}
-                  className="flex items-center gap-1 text-xs px-2 py-1.5 text-text-muted hover:text-text hover:bg-surface rounded transition-colors"
-                >
-                  <XSquare size={14} />
-                </button>
-              )}
-            </div>
+            <button
+              onClick={() => store.selectAll()}
+              className="hidden h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text md:flex"
+              title="Select All"
+            >
+              <CheckSquare size={15} />
+              <span>All</span>
+            </button>
           )}
 
-          <button 
+          {store.selectedPhotoIds.size > 0 && (
+            <button
+              onClick={() => store.clearSelection()}
+              aria-label="Clear selection"
+              className="hidden h-8 items-center rounded-lg px-2 text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text md:flex"
+              title="Clear selection"
+            >
+              <XSquare size={15} />
+            </button>
+          )}
+
+          <button
             disabled={store.selectedPhotoIds.size === 0}
             onClick={() => setShowExportModal(true)}
-            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors ${
-              store.selectedPhotoIds.size > 0 
-                ? 'bg-primary text-white hover:bg-primary-hover' 
-                : 'bg-surface border border-border text-text-muted cursor-not-allowed'
+            className={`hidden h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-all md:flex ${
+              store.selectedPhotoIds.size > 0
+                ? 'accent-gradient text-white shadow-lg shadow-primary/20 hover:brightness-110 active:scale-[0.98]'
+                : 'cursor-not-allowed border border-border bg-surface text-text-muted'
             }`}
           >
             <Download size={14} />
-            <span>{store.selectedPhotoIds.size > 0 ? `Export (${store.selectedPhotoIds.size})` : 'Export'}</span>
+            <span>
+              {store.selectedPhotoIds.size > 0 ? `Export ${store.selectedPhotoIds.size}` : 'Export'}
+            </span>
           </button>
         </div>
 
         {showExportModal && <ExportModal onClose={() => setShowExportModal(false)} />}
       </div>
-
-      {/* Mobile filter panel REMOVED — handled by MobileNavBar */}
     </>
   );
 };

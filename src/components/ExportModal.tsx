@@ -20,7 +20,7 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   const [settings, setSettings] = useState<ExportSettings>({
     folderName: '',
-    renameMode: 'filenumber',
+    renameMode: 'original',
     renamePrefix: '',
     qualityLevel: 85,
     resolution: 2000,
@@ -173,7 +173,7 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               <div className="pt-4">
                 <button
                   onClick={onClose}
-                  className="w-full bg-primary text-white font-bold py-3 px-10 rounded-xl hover:bg-primary-hover transition-colors shadow-lg shadow-primary/20"
+                  className="accent-gradient w-full rounded-xl px-10 py-3 font-bold text-white shadow-lg shadow-primary/20 transition-all hover:brightness-110 active:scale-[0.99]"
                 >
                   Close & Done
                 </button>
@@ -251,43 +251,54 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 </div>
               </div>
 
-              {/* Step 3 — Quality */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block">Resolution</label>
-                  <select
-                    value={settings.resolution}
-                    onChange={(e) => setSettings({ ...settings, resolution: e.target.value === 'original' ? 'original' : parseInt(e.target.value) as any })}
-                    className="w-full bg-background border border-border rounded-lg px-2.5 py-2 text-sm outline-none focus:border-primary"
-                    disabled={isExporting}
-                  >
-                    <option value="original">Original</option>
-                    <option value={4000}>4000px</option>
-                    <option value={3000}>3000px</option>
-                    <option value={2000}>2000px ✓</option>
-                    <option value={1600}>1600px</option>
-                  </select>
+              {/* Step 3 — Resolution + quality */}
+              <div>
+                <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block">Resolution</label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {([
+                    { value: 'original', label: 'Original' },
+                    { value: 4000, label: '4000' },
+                    { value: 3000, label: '3000' },
+                    { value: 2000, label: '2000' },
+                    { value: 1600, label: '1600' },
+                  ] as const).map(opt => {
+                    const active = settings.resolution === opt.value;
+                    return (
+                      <button
+                        key={String(opt.value)}
+                        type="button"
+                        onClick={() => setSettings({ ...settings, resolution: opt.value })}
+                        disabled={isExporting}
+                        className={`h-8 rounded-lg border text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                          active
+                            ? 'border-primary/60 bg-primary/15 text-text'
+                            : 'border-border bg-background text-text-muted hover:text-text'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                 </div>
-                <div>
-                  <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block">
-                    Quality: <span className="text-primary font-bold text-xs">{settings.qualityLevel}%</span>
-                  </label>
-                  <div className="flex flex-col gap-2">
-                    <input
-                      type="range"
-                      min={10}
-                      max={100}
-                      step={1}
-                      value={settings.qualityLevel}
-                      onChange={(e) => setSettings({ ...settings, qualityLevel: parseInt(e.target.value) })}
-                      className="w-full h-1.5 bg-background border border-border rounded-lg appearance-none cursor-pointer accent-primary"
-                      disabled={isExporting}
-                    />
-                    <div className="flex justify-between text-[9px] text-text-muted px-0.5">
-                      <span>10% (Low)</span>
-                      <span>100% (Max)</span>
-                    </div>
-                  </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block">
+                  Quality: <span className="text-primary font-bold text-xs tabular">{settings.qualityLevel}%</span>
+                </label>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  step={1}
+                  value={settings.qualityLevel}
+                  onChange={(e) => setSettings({ ...settings, qualityLevel: parseInt(e.target.value) })}
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-lg border border-border bg-background accent-primary"
+                  disabled={isExporting}
+                />
+                <div className="mt-1 flex justify-between px-0.5 text-[9px] text-text-muted">
+                  <span>10% (Low)</span>
+                  <span>100% (Max)</span>
                 </div>
               </div>
 
@@ -338,7 +349,7 @@ export const ExportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <button
               onClick={handleFolderExport}
               disabled={isExporting || selectedPhotos.length === 0}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-primary text-white hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="accent-gradient w-full flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:brightness-100"
             >
               <FolderOpen size={16} />
               {hasFolderPicker

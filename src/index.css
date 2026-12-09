@@ -1,13 +1,18 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #121212;
-  --color-surface: #1e1e1e;
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
-  --color-border: #333333;
-  --color-text: #ffffff;
-  --color-text-muted: #a1a1aa;
+  --color-background: #0b0e14;
+  --color-surface: #141821;
+  --color-surface-2: #1a1f2b;
+  --color-primary: #4f8cff;
+  --color-primary-hover: #3b82f6;
+  --color-accent: #22d3ee;
+  --color-accent-2: #a855f7;
+  --color-border: #262c38;
+  --color-text: #f4f6fb;
+  --color-text-muted: #8b95a7;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
 }
 
 :root {
@@ -33,11 +38,18 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-    font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     touch-action: pan-x pan-y;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
   }
 
   ::selection {
@@ -58,7 +70,7 @@
   /* Slim dark scrollbars for desktop panes */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #3f3f46 transparent;
+    scrollbar-color: #3a4354 transparent;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -82,5 +94,43 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Brand gradient — used sparingly for primary actions */
+  .accent-gradient {
+    background-image: linear-gradient(120deg, #22d3ee 0%, #4f8cff 45%, #a855f7 100%);
+  }
+
+  .accent-text {
+    background-image: linear-gradient(100deg, #67e8f9 0%, #7aa7ff 55%, #c084fc 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .bg-app {
+    background-color: var(--color-background);
+    background-image:
+      radial-gradient(1100px 600px at 12% -10%, rgba(34, 211, 238, 0.07), transparent 60%),
+      radial-gradient(900px 500px at 110% 110%, rgba(168, 85, 247, 0.07), transparent 60%);
+  }
+
+  .animate-pop {
+    animation: pop-in 0.14s ease-out;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

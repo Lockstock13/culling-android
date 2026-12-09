@@ -1,10 +1,31 @@
 import React, { useState } from 'react';
 import { usePhotoStore } from '../store/usePhotoStore';
-import { 
-  SlidersHorizontal, CheckSquare, Download, X, 
-  ArrowDownAZ, ArrowUpZA, Eye, EyeOff
+import {
+  SlidersHorizontal, CheckSquare, Download, X,
+  ArrowDownAZ, ArrowUpZA, Eye, EyeOff,
 } from 'lucide-react';
 import { ExportModal } from './ExportModal';
+
+const RATING_CHIPS = [
+  { value: 0, label: 'All' },
+  { value: 1, label: '1★' },
+  { value: 2, label: '2★' },
+  { value: 3, label: '3★' },
+  { value: 4, label: '4★' },
+  { value: 5, label: '5★' },
+  { value: -1, label: 'Unrated' },
+  { value: -2, label: 'Rejected' },
+];
+
+const LABEL_CHIPS = [
+  { id: 'all', label: 'All', bg: 'bg-zinc-500' },
+  { id: 'none', label: 'None', bg: 'border border-zinc-500 bg-transparent' },
+  { id: 'red', label: 'Red', bg: 'bg-red-500' },
+  { id: 'yellow', label: 'Yel', bg: 'bg-yellow-500' },
+  { id: 'green', label: 'Grn', bg: 'bg-green-500' },
+  { id: 'blue', label: 'Blu', bg: 'bg-blue-500' },
+  { id: 'purple', label: 'Pur', bg: 'bg-purple-500' },
+];
 
 export const MobileNavBar: React.FC = () => {
   const store = usePhotoStore();
@@ -28,83 +49,95 @@ export const MobileNavBar: React.FC = () => {
   };
 
   return (
-    <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40">
       {/* Filter/Sort Menu (Slide-up) */}
       {showFilterMenu && (
         <div className="absolute bottom-full left-0 right-0 mb-2 px-4 animate-in slide-in-from-bottom-5 duration-200">
-          <div className="bg-surface border border-border rounded-2xl shadow-2xl p-4 overflow-y-auto max-h-[70dvh]">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-bold text-text-muted uppercase tracking-wider">Sort & Filter</span>
-              <button onClick={() => setShowFilterMenu(false)} className="p-1 hover:bg-white/5 rounded-full transition-colors">
+          <div className="max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-surface p-4 shadow-2xl shadow-black/50">
+            <div className="mb-4 flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                Sort &amp; Filter
+              </span>
+              <button
+                onClick={() => setShowFilterMenu(false)}
+                aria-label="Close filters"
+                className="rounded-full p-1 transition-colors hover:bg-white/5"
+              >
                 <X size={18} className="text-text-muted" />
               </button>
             </div>
 
             <div className="space-y-4">
-              {/* Sort Section */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-[10px] text-text-muted font-medium ml-1">Sort By</label>
-                  <div className="flex gap-1">
-                    <select 
-                      className="flex-1 bg-background border border-border rounded-xl px-3 py-2 text-xs outline-none text-text appearance-none"
-                      value={store.sortBy}
-                      onChange={(e) => store.setSortBy(e.target.value as any)}
-                    >
-                      <option value="name">Name</option>
-                      <option value="date">Date</option>
-                      <option value="rating">Rating</option>
-                    </select>
-                    <button 
-                      onClick={toggleSortDirection}
-                      className="aspect-square flex items-center justify-center bg-background border border-border rounded-xl px-2 text-text-muted"
-                    >
-                      {store.sortDirection === 'asc' ? <ArrowDownAZ size={16} /> : <ArrowUpZA size={16} />}
-                    </button>
+              {/* Sort */}
+              <div className="space-y-1.5">
+                <label className="ml-1 text-[10px] font-medium text-text-muted">Sort By</label>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex flex-1 rounded-xl border border-border bg-background/60 p-1">
+                    {(['name', 'date', 'rating'] as const).map(mode => {
+                      const active = store.sortBy === mode;
+                      return (
+                        <button
+                          key={mode}
+                          onClick={() => store.setSortBy(mode)}
+                          className={`flex-1 rounded-lg py-1.5 text-[11px] font-semibold capitalize transition-colors ${
+                            active ? 'bg-primary/15 text-text' : 'text-text-muted'
+                          }`}
+                        >
+                          {mode}
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[10px] text-text-muted font-medium ml-1">Rating</label>
-                  <select 
-                    className="w-full bg-background border border-border rounded-xl px-3 py-2 text-xs outline-none text-text appearance-none"
-                    value={store.filterRating}
-                    onChange={(e) => store.setFilterRating(Number(e.target.value))}
+                  <button
+                    onClick={toggleSortDirection}
+                    aria-label="Toggle sort direction"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-background/60 text-text-muted"
                   >
-                    <option value="0">All Ratings</option>
-                    <option value="1">1 Star</option>
-                    <option value="2">2 Stars</option>
-                    <option value="3">3 Stars</option>
-                    <option value="4">4 Stars</option>
-                    <option value="5">5 Stars</option>
-                    <option value="-1">Unrated</option>
-                    <option value="-2">Rejected</option>
-                  </select>
+                    {store.sortDirection === 'asc' ? <ArrowDownAZ size={16} /> : <ArrowUpZA size={16} />}
+                  </button>
                 </div>
               </div>
 
-              {/* Bridge Color Label Section */}
+              {/* Rating */}
               <div className="space-y-1.5">
-                <label className="text-[10px] text-text-muted font-medium ml-1">Color Label (Bridge)</label>
-                <div className="grid grid-cols-6 gap-1.5">
-                  {[
-                    { id: 'all', label: 'All', bg: 'bg-zinc-700' },
-                    { id: 'red', label: 'Red', bg: 'bg-red-500' },
-                    { id: 'yellow', label: 'Yel', bg: 'bg-yellow-500' },
-                    { id: 'green', label: 'Grn', bg: 'bg-green-500' },
-                    { id: 'blue', label: 'Blu', bg: 'bg-blue-500' },
-                    { id: 'purple', label: 'Pur', bg: 'bg-purple-500' },
-                  ].map(c => {
+                <label className="ml-1 text-[10px] font-medium text-text-muted">Rating</label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {RATING_CHIPS.map(chip => {
+                    const active = store.filterRating === chip.value;
+                    return (
+                      <button
+                        key={chip.value}
+                        onClick={() => store.setFilterRating(chip.value)}
+                        className={`tabular h-9 rounded-xl border text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'border-primary/60 bg-primary/15 text-text'
+                            : 'border-border bg-background/60 text-text-muted'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Colour label */}
+              <div className="space-y-1.5">
+                <label className="ml-1 text-[10px] font-medium text-text-muted">Color Label (Bridge)</label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {LABEL_CHIPS.map(c => {
                     const active = store.filterColorLabel === c.id;
                     return (
                       <button
                         key={c.id}
-                        onClick={() => store.setFilterColorLabel(c.id as any)}
-                        className={`flex flex-col items-center py-2 rounded-xl border text-[10px] font-medium transition-all ${
-                          active ? 'border-primary bg-primary/20 text-white' : 'border-border bg-background text-zinc-400'
+                        onClick={() => store.setFilterColorLabel(c.id as typeof store.filterColorLabel)}
+                        className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'border-primary/60 bg-primary/15 text-text'
+                            : 'border-border bg-background/60 text-text-muted'
                         }`}
                       >
-                        <span className={`w-2.5 h-2.5 rounded-full ${c.bg} mb-1`} />
+                        <span className={`h-2.5 w-2.5 rounded-full ${c.bg}`} />
                         <span>{c.label}</span>
                       </button>
                     );
@@ -112,13 +145,13 @@ export const MobileNavBar: React.FC = () => {
                 </div>
               </div>
 
-              {/* Toggle Rejects */}
+              {/* Rejected toggle */}
               <button
                 onClick={() => store.setShowRejected(!store.showRejected)}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all ${
-                  store.showRejected 
-                    ? 'border-border text-text-muted' 
-                    : 'border-red-500/40 bg-red-500/10 text-red-500'
+                className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 transition-colors ${
+                  store.showRejected
+                    ? 'border-border text-text-muted'
+                    : 'border-red-500/40 bg-red-500/10 text-red-400'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -127,75 +160,69 @@ export const MobileNavBar: React.FC = () => {
                     {store.showRejected ? 'Rejected photos visible' : 'Rejected photos hidden'}
                   </span>
                 </div>
-                {!store.showRejected && <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />}
+                {!store.showRejected && <div className="h-2 w-2 animate-pulse rounded-full bg-red-500" />}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Main Nav Bar */}
-      <div 
-        className="bg-surface/90 backdrop-blur-xl border-t border-border px-4 py-3 flex items-center justify-between gap-4 shadow-[0_-8px_30px_rgb(0,0,0,0.12)]"
-        style={{
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)'
-        }}
+      {/* Main nav bar */}
+      <div
+        className="flex items-center justify-between gap-4 border-t border-border bg-surface/90 px-4 py-3 shadow-[0_-8px_30px_rgb(0,0,0,0.25)] backdrop-blur-xl"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}
       >
-        
-        {/* Left: Filter Toggle */}
         <button
           onClick={() => setShowFilterMenu(!showFilterMenu)}
-          className={`flex flex-col items-center gap-1 min-w-[56px] transition-colors ${
+          className={`flex min-w-[56px] flex-col items-center gap-1 transition-colors ${
             showFilterMenu ? 'text-primary' : 'text-text-muted hover:text-text'
           }`}
         >
           <div className="relative">
             <SlidersHorizontal size={20} />
-            {(store.filterRating !== 0 || !store.showRejected) && (
-              <div className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full ring-2 ring-surface" />
+            {(store.filterRating !== 0 || store.filterColorLabel !== 'all') && (
+              <div className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-primary ring-2 ring-surface" />
             )}
           </div>
           <span className="text-[10px] font-medium leading-none">{filterLabel()}</span>
         </button>
 
-        {/* Center: Primary Actions */}
-        <div className="flex-1 flex items-center justify-center gap-2">
+        <div className="flex flex-1 items-center justify-center gap-2">
           {selectedCount > 0 ? (
             <button
               onClick={() => setShowExportModal(true)}
-              className="flex-1 flex items-center justify-center gap-2 bg-primary text-white rounded-full py-3 px-6 font-bold text-sm shadow-lg shadow-primary/25 active:scale-95 transition-all"
+              className="accent-gradient flex flex-1 items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white shadow-lg shadow-primary/25 transition-transform active:scale-95"
             >
               <Download size={18} />
               <span>Export {selectedCount}</span>
             </button>
           ) : (
-             <div className="flex flex-col items-center gap-0.5 text-center leading-tight">
-               <span className="text-xs font-semibold text-text">
-                 {store.filteredPhotos.length === store.photos.length
-                   ? `${store.photos.length} photos`
-                   : `${store.filteredPhotos.length} of ${store.photos.length} photos`}
-               </span>
-               <span className="text-[10px] text-text-muted">
-                 {filterLabel()} · tap a photo to open
-               </span>
-             </div>
+            <div className="flex flex-col items-center gap-0.5 text-center leading-tight">
+              <span className="tabular text-xs font-semibold text-text">
+                {store.filteredPhotos.length === store.photos.length
+                  ? `${store.photos.length} photos`
+                  : `${store.filteredPhotos.length} of ${store.photos.length} photos`}
+              </span>
+              <span className="text-[10px] text-text-muted">
+                {filterLabel()} · tap a photo to open
+              </span>
+            </div>
           )}
         </div>
 
-        {/* Right: Select All / Clear */}
-        <div className="flex flex-col items-center gap-1 min-w-[56px]">
+        <div className="flex min-w-[56px] flex-col items-center gap-1">
           {selectedCount > 0 ? (
-            <button 
+            <button
               onClick={() => store.clearSelection()}
-              className="flex flex-col items-center gap-1 text-red-400 active:scale-90 transition-transform"
+              className="flex flex-col items-center gap-1 text-red-400 transition-transform active:scale-90"
             >
               <X size={20} />
               <span className="text-[10px] font-medium leading-none">Clear</span>
             </button>
           ) : (
-            <button 
+            <button
               onClick={() => store.selectAll()}
-              className="flex flex-col items-center gap-1 text-text-muted hover:text-text active:scale-90 transition-transform"
+              className="flex flex-col items-center gap-1 text-text-muted transition-transform hover:text-text active:scale-90"
             >
               <CheckSquare size={20} />
               <span className="text-[10px] font-medium leading-none">Select All</span>

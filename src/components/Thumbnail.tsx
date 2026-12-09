@@ -205,17 +205,17 @@ export const Thumbnail = memo(({ photo, index, active, compact }: ThumbnailProps
       tabIndex={0}
       aria-label={`${photo.name}${photo.rating ? `, ${photo.rating} stars` : ''}${photo.rejected ? ', rejected' : ''}`}
       aria-pressed={isSelected}
-      className={`relative w-full h-full bg-surface rounded-md overflow-hidden cursor-pointer group border transition-all select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-        isPressing ? 'scale-[0.97] brightness-110 ring-2 ring-primary/50' : ''
+      className={`relative h-full w-full cursor-pointer select-none overflow-hidden rounded-xl bg-surface transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        isPressing ? 'scale-[0.98] brightness-110 ring-2 ring-primary/50' : ''
       } ${
         active 
-          ? 'border-primary ring-2 ring-primary/50' 
+          ? 'border border-primary/70 ring-2 ring-primary/40' 
           : isSelected 
-            ? 'border-primary ring-2 ring-primary/60 bg-primary/10' 
+            ? 'border border-primary/60 ring-2 ring-primary/40' 
             : isSelectionMode 
-              ? 'border-border/80 hover:border-primary/50' 
-              : 'border-border hover:border-gray-400'
-      } ${photo.rejected ? 'opacity-50 grayscale' : ''}`}
+              ? 'border border-border/80 hover:border-primary/40' 
+              : 'border border-border/60 hover:border-white/25'
+      } ${photo.rejected ? 'opacity-55 grayscale' : ''}`}
       style={{
         WebkitTouchCallout: 'none',
         WebkitUserSelect: 'none',
@@ -230,99 +230,102 @@ export const Thumbnail = memo(({ photo, index, active, compact }: ThumbnailProps
       onTouchCancel={handleTouchCancel}
       onContextMenu={handleContextMenu}
     >
-      {/* Selection Overlay Checkbox */}
-      <button
-        type="button"
-        aria-label={isSelected ? `Deselect ${photo.name}` : `Select ${photo.name}`}
-        aria-pressed={isSelected}
-        className={`absolute top-2 left-2 z-10 p-2 rounded-full backdrop-blur-md shadow-md transition-all active:scale-90 ${
-          isSelected 
-            ? 'opacity-100 ring-2 ring-primary bg-primary text-white scale-110 shadow-lg shadow-primary/30' 
-            : isSelectionMode 
-              ? 'opacity-85 text-white/70 border border-white/25 bg-black/60' 
-              : 'opacity-0 sm:group-hover:opacity-100 text-white/60 border border-white/20 bg-black/50'
-        }`}
-        onClick={handleCheckboxClick}
-        onTouchStart={(e) => e.stopPropagation()}
-        onTouchEnd={(e) => e.stopPropagation()}
-      >
-        <CheckCircle2 size={18} className={isSelected ? 'text-white' : 'currentColor'} />
-      </button>
-
-      {/* Reject Overlay */}
-      {photo.rejected && (
-        <div className="absolute top-2 right-2 z-10 p-1 rounded-full bg-red-500 text-white shadow">
-          <X size={16} />
-        </div>
-      )}
-
-      {/* Hover Quick Rating */}
-      <div className={`absolute top-2 right-2 z-20 flex items-center gap-1 bg-black/60 backdrop-blur-sm px-2 py-1 pb-1.5 rounded-full border border-white/20 shadow-lg opacity-0 transition-opacity ${
-        !active ? 'group-hover:opacity-100' : ''
-      }`}>
-        {[1, 2, 3, 4, 5].map(star => (
-          <button 
-            key={star} 
-            onClick={(e) => { e.stopPropagation(); store.updatePhoto(photo.id, { rating: star === photo.rating ? 0 : star, rejected: false }); }}
-            className={`p-0.5 transition-transform hover:scale-125 ${photo.rating >= star ? 'text-yellow-400' : 'text-white/40 hover:text-white'}`}
-          >
-            <Star size={14} fill={photo.rating >= star ? "currentColor" : "none"} />
-          </button>
-        ))}
-        <div className="w-px h-3 bg-white/30 mx-0.5"></div>
-        <button 
-          onClick={(e) => { e.stopPropagation(); store.updatePhoto(photo.id, { rating: 0, rejected: !photo.rejected }); }}
-          className={`p-0.5 transition-transform hover:scale-125 ${photo.rejected ? 'text-red-500' : 'text-white/40 hover:text-red-400'}`}
-          title="Reject"
-        >
-          <XSquare size={14} />
-        </button>
-      </div>
-
-      {/* Image Rendering */}
+      {/* Image */}
       {thumbUrl ? (
-        <div className="w-full h-full p-2 pb-8 flex items-center justify-center pointer-events-none select-none">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-1.5 pb-7">
           <img 
             src={thumbUrl} 
             alt={photo.name}
-            className="w-full h-full object-contain drop-shadow-md pointer-events-none select-none"
+            className="h-full w-full object-contain pointer-events-none select-none"
             loading="lazy"
             draggable={false}
             style={{ WebkitUserDrag: 'none' } as React.CSSProperties}
           />
         </div>
       ) : (
-        <div className="flex items-center justify-center w-full h-full text-text-muted text-xs pointer-events-none select-none">
-          Loading...
+        <div className="flex h-full w-full items-center justify-center pb-5 text-[11px] text-text-muted">
+          Loading…
         </div>
       )}
 
-      {/* Rating & File Name Bar + Bridge Color Label */}
-      <div className="absolute w-full bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 pt-6 flex items-end justify-between">
-        <div className="flex items-center gap-1.5 min-w-0 max-w-[70%]">
+      {/* Bottom scrim */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+
+      {/* Meta */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 px-2.5 pb-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           {photo.colorLabel && (
-            <span 
-              className={`w-2 h-2 rounded-full shrink-0 shadow-sm ${
-                photo.colorLabel === 'red' ? 'bg-red-500 shadow-red-500/50' :
-                photo.colorLabel === 'yellow' ? 'bg-yellow-500 shadow-yellow-500/50' :
-                photo.colorLabel === 'green' ? 'bg-green-500 shadow-green-500/50' :
-                photo.colorLabel === 'blue' ? 'bg-blue-500 shadow-blue-500/50' :
-                'bg-purple-500 shadow-purple-500/50'
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                photo.colorLabel === 'red' ? 'bg-red-500' :
+                photo.colorLabel === 'yellow' ? 'bg-yellow-500' :
+                photo.colorLabel === 'green' ? 'bg-green-500' :
+                photo.colorLabel === 'blue' ? 'bg-blue-500' :
+                'bg-purple-500'
               }`}
               title={`Label: ${photo.colorLabel}`}
             />
           )}
-          <span className="text-white text-xs truncate" title={photo.name}>
+          <span className="truncate text-[11px] font-medium tracking-tight text-white/85" title={photo.name}>
             {photo.name}
           </span>
         </div>
-        
+
         {photo.rating > 0 && (
-          <div className="flex items-center gap-0.5 text-yellow-400">
-            <span className="text-xs font-bold leading-none">{photo.rating}</span>
-            <Star size={12} fill="currentColor" />
+          <div className="tabular flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-yellow-300">
+            <span className="leading-none">{photo.rating}</span>
+            <Star size={10} fill="currentColor" className="mb-px" />
           </div>
         )}
+      </div>
+
+      {/* Selection checkbox */}
+      <button
+        type="button"
+        aria-label={isSelected ? `Deselect ${photo.name}` : `Select ${photo.name}`}
+        aria-pressed={isSelected}
+        className={`absolute left-2 top-2 z-10 rounded-full p-1.5 shadow-md backdrop-blur-md transition-all active:scale-90 ${
+          isSelected 
+            ? 'scale-105 bg-primary text-white ring-2 ring-primary/60' 
+            : isSelectionMode 
+              ? 'border border-white/25 bg-black/60 text-white/70 opacity-90' 
+              : 'border border-white/20 bg-black/45 text-white/65 opacity-0 sm:group-hover:opacity-100'
+        }`}
+        onClick={handleCheckboxClick}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
+      >
+        <CheckCircle2 size={15} className={isSelected ? 'text-white' : 'currentColor'} />
+      </button>
+
+      {/* Rejected badge */}
+      {photo.rejected && (
+        <div className="absolute right-2 top-2 z-10 rounded-full bg-red-500/90 p-1 text-white shadow">
+          <X size={13} />
+        </div>
+      )}
+
+      {/* Hover quick rating */}
+      <div className={`absolute right-2 z-20 flex items-center gap-1 rounded-full border border-white/15 bg-black/60 px-1.5 py-1 shadow-lg backdrop-blur-sm transition-opacity ${
+        photo.rejected ? 'top-10' : 'top-2'
+      } ${!active ? 'opacity-0 group-hover:opacity-100' : ''}`}>
+        {[1, 2, 3, 4, 5].map(star => (
+          <button 
+            key={star} 
+            onClick={(e) => { e.stopPropagation(); store.updatePhoto(photo.id, { rating: star === photo.rating ? 0 : star, rejected: false }); }}
+            className={`p-0.5 transition-transform hover:scale-110 ${photo.rating >= star ? 'text-yellow-400' : 'text-white/35 hover:text-white'}`}
+          >
+            <Star size={13} fill={photo.rating >= star ? 'currentColor' : 'none'} />
+          </button>
+        ))}
+        <div className="mx-0.5 h-3 w-px bg-white/25" />
+        <button 
+          onClick={(e) => { e.stopPropagation(); store.updatePhoto(photo.id, { rating: 0, rejected: !photo.rejected }); }}
+          className={`p-0.5 transition-transform hover:scale-110 ${photo.rejected ? 'text-red-400' : 'text-white/35 hover:text-red-400'}`}
+          title="Reject"
+        >
+          <XSquare size={13} />
+        </button>
       </div>
     </div>
   );
